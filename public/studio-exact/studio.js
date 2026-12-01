@@ -602,7 +602,7 @@ async function createStudio() {
     import('./studio-vendor/three.module.min.js'),
     import('./studio-vendor/RoundedBoxGeometry.js?v=indexed-1'),
     import('./studio-vendor/RoomEnvironment.js'),
-    import('./studio-room.js?v=studio-palette-49'),
+    import('./studio-room.js?v=mobile-assets-1'),
     import('./studio-batching.js?v=hardware-25'),
   ]);
   entryBoot?.advance(42);
