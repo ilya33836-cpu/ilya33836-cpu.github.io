@@ -470,6 +470,16 @@ document.querySelectorAll('[data-jump]').forEach(control => {
     jumpTo(jump);
   });
 });
+const mobileNav = document.querySelector('.mobile-nav');
+document.addEventListener('pointerdown', event => {
+  if (mobileNav?.open && !mobileNav.contains(event.target)) mobileNav.open = false;
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && mobileNav?.open) {
+    mobileNav.open = false;
+    mobileNav.querySelector('summary')?.focus();
+  }
+});
 viewToggle.addEventListener('click', async () => {
   if (staticView) {
     pendingJump = activeChapter;
@@ -1543,7 +1553,7 @@ async function createStudio() {
     measureRouteStops();
     stageWidth = canvas.clientWidth || document.documentElement.clientWidth;
     stageHeight = canvas.clientHeight || innerHeight;
-    const pixelRatioCap = compact() ? (innerWidth <= 480 ? 1.25 : 1.4) : 1.65;
+    const pixelRatioCap = compact() ? (innerWidth <= 480 ? 2 : 1.75) : 1.65;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatioCap));
     renderer.setSize(stageWidth, stageHeight, false);
     camera.aspect = stageWidth / stageHeight;

@@ -14,6 +14,7 @@
 .mobile-nav { display: none; }
 @media (max-width: 760px) {
   .header .header-inner { position: relative; gap: 7px; padding: 3px 7px; }
+  .header .brand-role { display: none; }
   .header .header-nav { display: none !important; }
   .header .mobile-nav { display: block; position: relative; flex: 0 0 auto; }
   .mobile-nav > summary {
@@ -29,9 +30,10 @@
   .mobile-nav-icon { display: grid; width: 15px; gap: 3px; }
   .mobile-nav-icon i { height: 1.5px; border-radius: 2px; background: currentColor; }
   .mobile-nav > nav {
-    position: absolute; z-index: 55; top: calc(100% + 8px); right: 0;
-    display: grid; width: min(292px, calc(100vw - 24px)); padding: 7px;
-    max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain;
+    position: fixed; z-index: 55; top: calc(env(safe-area-inset-top) + 72px);
+    right: max(12px, env(safe-area-inset-right)); left: auto;
+    display: grid; width: min(320px, calc(100vw - 24px)); padding: 7px;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 88px); overflow-y: auto; overscroll-behavior: contain;
     border: 1px solid #c9d5cf; border-radius: 10px; background: #fbfcfa;
     box-shadow: 0 14px 36px #172b2530;
   }
