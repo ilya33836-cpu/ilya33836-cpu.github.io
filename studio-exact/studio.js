@@ -460,6 +460,10 @@ document.querySelectorAll('[data-jump]').forEach(control => {
     event.preventDefault();
     const mobileMenu = control.closest('.mobile-nav');
     if (mobileMenu) mobileMenu.open = false;
+    if (control.dataset.jump === 'wall-team') {
+      void caseViewer.open('wall-team', control);
+      return;
+    }
     if (starting && !engine && Object.hasOwn(deskLayout, control.dataset.jump)) {
       void caseViewer.open(control.dataset.jump, control);
       return;
