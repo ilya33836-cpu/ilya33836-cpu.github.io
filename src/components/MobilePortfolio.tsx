@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState } from 'react'
+import { ArrowUpRight, ArrowLeft, Box, Grid2X2, List, UserRound, Send, ChevronDown } from 'lucide-react'
+import { projects, type Project } from '../data/projects'
+import { contact } from '../data/site'
+import './mobile-portfolio.css'
+
+const assets = `${import.meta.env.BASE_URL}studio-exact/`
+const services = [
+  ['Сайты и лендинги', 'От 20 000 ₽', 'Структура, дизайн, адаптация под телефон и публикация сайта.'],
+  ['Сайт + CRM', 'От 50 000 ₽', 'Личные кабинеты, заявки, процессы и рабочее пространство сотрудников.'],
+  ['AI-агенты', 'По задаче', 'Ответы клиентам, база знаний, сбор заявок и передача диалога сотруднику.'],
+  ['Автоматизация бизнеса', 'От 19 900 ₽', 'Связываю CRM, таблицы, почту и Telegram. Убираю повторяющиеся действия.'],
+  ['Telegram-боты', 'От 15 000 ₽', 'Консультации, запись, анкеты, уведомления и интеграции с CRM.'],
+  ['Дизайн и разработка', 'По задаче', 'От прототипа и интерфейса до работающего сайта для бизнеса.'],
+]
+const navigation = [
+  { id: 'projects', label: 'Проекты', Icon: Grid2X2 },
+  { id: 'services', label: 'Услуги', Icon: List },
+  { id: 'about', label: 'Обо мне', Icon: UserRound },
+  { id: 'contact', label: 'Связаться', Icon: Send },
+]
+const landingIds = new Set(['dentaline', 'north-barber', 'autotech-service', 'forma-home'])
+
+export function MobilePortfolio() {
+  const [filter, setFilter] = useState('Все')
+  const [active, setActive] = useState('')
+  const [opened, setOpened] = useState<Project | 'studio' | null>(null)
+  const [studioLoaded, setStudioLoaded] = useState(false)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const page = useRef<HTMLDivElement>(null)
+  const returnFocus = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    const root = page.current
+    if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const observer = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('m-visible')
+          observer.unobserve(entry.target)
+        }
+      })
+    }, { root, threshold: .08 })
+    const blocks = root.querySelectorAll('.m-project, .m-section-heading, .m-about, .m-service')
+    blocks.forEach(block => { block.classList.add('m-reveal'); observer.observe(block) })
+    return () => { observer.disconnect(); blocks.forEach(block => block.classList.remove('m-reveal')) }
+  }, [filter])
+
+  useEffect(() => {
+    const root = page.current
+    if (!root) return
+    const update = () => {
+      let section = ''
+      for (const { id } of navigation) {
+        if ((root.querySelector(`#mobile-${id}`)?.getBoundingClientRect().top ?? Infinity) < innerHeight * .45) section = id
+      }
+      setActive(section)
+    }
+    root.addEventListener('scroll', update, { passive: true })
+    return () => root.removeEventListener('scroll', update)
+  }, [])
+
+  useEffect(() => {
+    if (!opened) return
+    const modal = dialog.current!
+    returnFocus.current = document.activeElement as HTMLElement
+    modal.showModal()
+    const root = page.current!
+    root.style.overflowY = 'hidden'
+    return () => {
+      root.style.overflowY = ''
+      modal.close()
+      returnFocus.current?.focus({ preventScroll: true })
+    }
+  }, [opened])
+
+  const jump = (id: string) => {
+    page.current?.querySelector(`#mobile-${id}`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
+    setActive(id)
+  }
+  const shown = projects.filter(project => filter === 'Все' || (filter === 'Сайты' ? landingIds.has(project.id) : !landingIds.has(project.id)))
+  const openStudio = () => { setStudioLoaded(false); setOpened('studio') }
+
+  return <div className="mobile-site" ref={page}>
+    <header className="m-header">
+      <a href="#mobile-home" onClick={event => { event.preventDefault(); jump('home') }} className="m-brand"><span className="m-brand-symbol" aria-hidden="true">и</span><span>Илья<span className="m-brand-sub">Веб-разработчик</span></span></a>
+      <a className="m-header-contact" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Написать <ArrowUpRight size={17} /></a>
+    </header>
+    <main>
+      <section id="mobile-home" className="m-hero">
+        <div className="m-intro"><p className="m-kicker">Сайты · CRM · AI</p><h1>Веб-сервисы<br/>для бизнеса</h1><p className="m-lead">От первого экрана до работающего продукта. Проектирую, разрабатываю и подключаю интеграции.</p>
+          <button className="m-primary" onClick={() => jump('projects')}>Посмотреть проекты <ArrowUpRight size={20} /></button>
+        </div>
+        <div className="m-studio-preview">
+          <img src={`${assets}apple-media/studio-palette-mobile.webp`} alt="Проекты на ноутбуках и телефонах в 3D-студии" fetchPriority="high" width="900" height="1200" />
+          <button onClick={openStudio} className="m-studio-button"><Box size={20} /><span>Зайти в 3D-студию<small>Интерактивная прогулка по проектам</small></span><ArrowUpRight size={20} /></button>
+        </div>
+      </section>
+      <section id="mobile-projects" className="m-section">
+        <div className="m-section-heading"><h2>Проекты</h2><span>{projects.length} примеров</span></div>
+        <p className="m-section-intro">Посмотрите, как может работать ваш будущий сайт или сервис.</p>
+        <div className="m-filters" aria-label="Фильтр проектов">{['Все', 'Сайты', 'AI и сервисы'].map(label => <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div>
+        <div className="m-projects">{shown.map(project => <button className="m-project" key={project.id} onClick={() => setOpened(project)} aria-haspopup="dialog">
+          <div className="m-project-image"><img src={project.image} alt={`Интерфейс ${project.title}`} loading="lazy" decoding="async" onError={event => { if (project.fallbackImage && event.currentTarget.src !== new URL(project.fallbackImage, location.href).href) event.currentTarget.src = project.fallbackImage }} /></div>
+          <div className="m-project-copy"><div><h3>{project.title}</h3><p>{project.features.slice(0, 2).join(' · ')}</p></div><span className="m-round-arrow"><ArrowUpRight size={20} /></span></div>
+        </button>)}</div>
+      </section>
+      <section id="mobile-services" className="m-section m-services">
+        <h2>Услуги и цены</h2><p className="m-section-intro">Выберите задачу — расскажу, что потребуется для запуска.</p>
+        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p><a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
+        <p className="m-price-note">Итоговая стоимость зависит от объёма работ и интеграций. Уточню её после обсуждения задачи.</p>
+      </section>
+      <section id="mobile-about" className="m-section m-about"><p className="m-kicker">Обо мне</p><h2>Илья —<br/>веб-разработчик</h2><p>Разрабатываю сайты, Web App, CRM, SaaS, AI-агентов и Telegram-ботов под ключ. Помогаю превратить задачу бизнеса в работающий цифровой продукт.</p><div className="m-stack">{['React', 'TypeScript', 'Python', 'FastAPI', 'PostgreSQL', 'AI'].map(item => <span key={item}>{item}</span>)}</div></section>
+      <section id="mobile-contact" className="m-section m-contact"><p className="m-kicker">Связаться</p><h2>Расскажите<br/>о вашей задаче</h2><p>Пришлите описание или пример. Обсудим решение, сроки и стоимость.</p><a className="m-primary" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Написать в Telegram <Send size={20}/></a><span className="m-contact-handle">{contact.telegramLabel}</span></section>
+      <footer className="m-footer">Илья / Web Developer <button onClick={() => jump('home')}>Наверх ↑</button></footer>
+    </main>
+    <nav className="m-bottom-nav" aria-label="Разделы портфолио">{navigation.map(({ id, label, Icon }) => <button key={id} onClick={() => jump(id)} aria-current={active === id ? 'location' : undefined}><Icon size={21}/><span>{label}</span></button>)}</nav>
+    <dialog ref={dialog} className={`m-dialog ${opened === 'studio' ? 'm-dialog-studio' : ''}`} onCancel={() => setOpened(null)} aria-label={opened === 'studio' ? '3D-студия' : opened?.title || 'Проект'}>
+      <div className="m-dialog-bar"><button autoFocus onClick={() => setOpened(null)}><ArrowLeft size={20}/> К портфолио</button><span>{opened === 'studio' ? '3D-студия' : 'Пример проекта'}</span></div>
+      {opened === 'studio' ? <div className="m-studio-frame">{!studioLoaded && <p className="m-frame-loading" role="status">Открываем студию…</p>}<iframe title="Интерактивная 3D-студия" src={`${assets}index.html?panels=2&v=studio-fast-1#studio`} onLoad={() => setStudioLoaded(true)}/></div> : opened && <article className="m-project-detail">
+        <h2>{opened.title}</h2><p>{opened.description}</p><img src={opened.image} alt={`Главный экран ${opened.title}`} /><ul>{opened.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+        <a className="m-primary" href={opened.url} target="_blank" rel="noopener noreferrer">Открыть демо <ArrowUpRight size={20}/></a>
+        {opened.coldStart && <p className="m-price-note">Первый запуск демо может занять до минуты.</p>}
+        {!!opened.accounts?.length && <details className="m-demo-access"><summary>Доступы для демо <ChevronDown size={18}/></summary>{opened.accounts.map(account => <div key={account.role}><strong>{account.role}</strong><p>Логин: <code>{account.email || account.login}</code></p><p>Пароль: <code>{account.password}</code></p></div>)}</details>}
+        {(opened.gallery || []).filter(src => src !== opened.image).map((src, index) => <img key={src} src={src} alt={`${opened.title}: экран ${index + 2}`} loading="lazy"/>)}
+        <a className="m-detail-contact" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Хочу обсудить похожий проект <ArrowUpRight size={18}/></a>
+      </article>}
+    </dialog>
+  </div>
+}

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { MobilePortfolio } from './components/MobilePortfolio'
 
 const aliases: Record<string, string> = {
   '#projects': '#chapter-builder',
@@ -9,6 +10,13 @@ const aliases: Record<string, string> = {
 
 export default function App() {
   const frame = useRef<HTMLIFrameElement>(null)
+  const [mobile, setMobile] = useState(() => matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)').matches)
+  useEffect(() => {
+    const query = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)')
+    const update = () => setMobile(query.matches)
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
   // Every fresh page load starts in the studio scene. Navigation hashes are
   // still synchronized after the iframe has loaded.
   const initialHash = useRef('#studio')
@@ -32,6 +40,7 @@ export default function App() {
     }
   }, [])
 
+  if (mobile) return <MobilePortfolio />
   return (
     <iframe
       ref={frame}
