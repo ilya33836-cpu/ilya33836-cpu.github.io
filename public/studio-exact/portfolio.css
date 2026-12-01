@@ -10,6 +10,7 @@
 .portfolio-table th, .portfolio-table td { padding: 12px; border-bottom: 1px solid #d1dcd5; white-space: nowrap; }
 .portfolio-table code { user-select: all; }
 .portfolio-project .case-head h2 { overflow-wrap: anywhere; }
+.corridor-open svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .header .brand-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mobile-nav { display: none; }
 @media (max-width: 760px) {
@@ -129,10 +130,9 @@
 .is-static .corridor-sign .corridor-open {
   right: 16px;
   bottom: 12px;
-  width: 28px;
-  height: 28px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
-  background: var(--panel-accent);
+  background: #197563;
   color: white;
-  font-size: 15px;
 }
