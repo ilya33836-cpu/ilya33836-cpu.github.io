@@ -872,6 +872,7 @@ async function createStudio() {
         material.needsUpdate = true;
       }
       previous?.dispose();
+      requestFrame();
     }
     screen.userData.loadOriginal = () => {
       if (!originalPromise) {
@@ -1074,7 +1075,7 @@ async function createStudio() {
     object.matrixWorldAutoUpdate = false;
   });
   let readyPosters = 0;
-  await Promise.all(pendingTextures.map(task => task.then(() => {
+  const pendingPostersReady = Promise.allSettled(pendingTextures.map(task => task.then(() => {
     entryBoot?.advance(Math.round(45 + 32 * ++readyPosters / pendingTextures.length));
   })));
   renderer.shadowMap.needsUpdate=true;
@@ -1181,6 +1182,9 @@ async function createStudio() {
   function requestFrame() {
     if(!frame&&visible&&!document.hidden&&!staticView)frame=requestAnimationFrame(renderFrame);
   }
+  void pendingPostersReady.then(requestFrame);
+  void galleryPreviewsReady.then(requestFrame);
+  void windowTextureReady.then(requestFrame);
   function pressContact(pressed) {
     const { restZ, pressDepth } = contactKey.userData;
     const z = restZ - (pressed ? pressDepth : 0);
@@ -1715,7 +1719,6 @@ async function createStudio() {
   // Compile the scene once. The first actual draw uses the requested camera.
   cancelStartupMedia = suspend;
   prepareVideo(pendingJump ? chapterStops[pendingJump] ?? 0 : 0);
-  await Promise.all([galleryPreviewsReady,windowTextureReady]);
   // One architectural probe supplies the real window shape and room colours.
   const courtyard=scene.getObjectByName('Courtyard backplate beyond window recess');
   try {
