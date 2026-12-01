@@ -221,7 +221,7 @@ export function createRoomMaterials(THREE, textureCanvas, dimensions, maxAnisotr
   const { finish } = library;
   const exterior = new THREE.MeshBasicMaterial({ color: 0xe3e7e7, toneMapped: false });
   exterior.name = 'Photographic courtyard outside the office';
-  const windowTextureReady=new Promise(resolve=>new THREE.TextureLoader().load(new URL('./apple-media/office-courtyard.png', import.meta.url).href, texture => {
+  const windowTextureReady=new Promise(resolve=>new THREE.TextureLoader().load(new URL('./apple-media/office-courtyard.webp', import.meta.url).href, texture => {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = Math.min(8, maxAnisotropy);
     // Cover the window backplate without stretching the architecture.

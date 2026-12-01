@@ -10,10 +10,70 @@
 .portfolio-table th, .portfolio-table td { padding: 12px; border-bottom: 1px solid #d1dcd5; white-space: nowrap; }
 .portfolio-table code { user-select: all; }
 .portfolio-project .case-head h2 { overflow-wrap: anywhere; }
+.header .brand-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-nav { display: none; }
 @media (max-width: 760px) {
+  .header .header-inner { position: relative; gap: 7px; padding: 3px 7px; }
+  .header .header-nav { display: none !important; }
+  .header .mobile-nav { display: block; position: relative; flex: 0 0 auto; }
+  .mobile-nav > summary {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-width: 64px; min-height: 44px; padding: 0 9px; list-style: none;
+    border: 1px solid #c9d5cf; border-radius: 6px; background: #fff;
+    color: #28443e; font: 600 12px/1 var(--body); cursor: pointer;
+    touch-action: manipulation;
+  }
+  .mobile-nav > summary::-webkit-details-marker { display: none; }
+  .mobile-nav > summary:focus-visible { outline: 2px solid #197563; outline-offset: 2px; }
+  .mobile-nav[open] > summary { background: #e7f0eb; }
+  .mobile-nav-icon { display: grid; width: 15px; gap: 3px; }
+  .mobile-nav-icon i { height: 1.5px; border-radius: 2px; background: currentColor; }
+  .mobile-nav > nav {
+    position: absolute; z-index: 55; top: calc(100% + 8px); right: 0;
+    display: grid; width: min(292px, calc(100vw - 24px)); padding: 7px;
+    max-height: calc(100dvh - 100px); overflow-y: auto; overscroll-behavior: contain;
+    border: 1px solid #c9d5cf; border-radius: 10px; background: #fbfcfa;
+    box-shadow: 0 14px 36px #172b2530;
+  }
+  .mobile-nav > nav a {
+    display: flex; align-items: center; min-height: 48px; padding: 0 12px;
+    border-radius: 6px; color: #28443e; font: 550 14px/1.35 var(--body);
+    touch-action: manipulation;
+  }
+  .mobile-nav > nav a:focus-visible { outline: 2px solid #197563; outline-offset: -2px; }
+  .mobile-nav > nav a:active { background: #e8f0ea; }
+  .header .header-cta,
+  .header .header-cta:is(:hover, :focus-visible, [aria-current]) {
+    display: flex; flex: 1 1 auto; width: auto; min-width: 0; min-height: 44px;
+    justify-content: center; gap: 6px; padding: 0 8px; border: 1px solid #c9d5cf;
+    border-radius: 6px; background: #fff; box-shadow: none; color: #164c42;
+    font: 600 clamp(10px, 2.8vw, 12px)/1 var(--body); white-space: nowrap;
+  }
+  .header .contact-mark { display: inline-flex; }
+  .header .contact-mark svg { width: 14px; height: 14px; }
+  .chapter-nav .route-stops { overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .chapter-nav .route-stops::-webkit-scrollbar { display: none; }
+  .chapter-nav .route-stops button { min-width: 48px; min-height: 48px; scroll-snap-align: center; touch-action: manipulation; }
+  .chapter-nav .route-stops button[aria-current="step"] { background: #e8f0ea; }
+  .view-toggle { touch-action: manipulation; }
+  .chapter-nav { bottom: max(10px, env(safe-area-inset-bottom)); }
+  body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 53px); }
   .portfolio-features { padding: 20px 16px 16px 30px; font-size: 15px; }
   .portfolio-note { padding: 16px 8px; }
   .portfolio-access { padding: 18px 4px; }
+  .case-dialog .story-actions { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .case-dialog .story-actions a { display: flex; align-items: center; justify-content: center; min-height: 48px; text-align: center; }
+  .case-dialog .case-close { width: 48px; height: 48px; }
+  .portfolio-gallery { gap: 16px; }
+  .portfolio-table th, .portfolio-table td { padding: 10px 8px; }
+}
+
+@media (max-width: 360px) {
+  .header .brand { font-size: 10px; gap: 5px; }
+  .header .header-inner { gap: 5px; padding-inline: 5px; }
+  .mobile-nav > summary { min-width: 56px; padding-inline: 6px; font-size: 11px; }
+  .header .header-cta,
+  .header .header-cta:is(:hover, :focus-visible, [aria-current]) { padding-inline: 5px; font-size: 10px; }
 }
 
 /* Service cards in the static view use the same visual language as the 3D panels. */
