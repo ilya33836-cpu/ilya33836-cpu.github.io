@@ -1,50 +1,41 @@
-import { lazy, Suspense, useEffect } from 'react'
-import { Header } from './components/Header'
-import { Hero } from './components/Hero'
-import { Footer } from './components/Footer'
+import { useEffect, useRef } from 'react'
 
-/**
- * Первый экран весит заметно меньше остальной страницы, поэтому всё, что ниже
- * сгиба, грузится отдельными чанками: по скроллу или в простое браузера.
- * К моменту, когда посетитель доскроллит или нажмёт ссылку в меню, всё уже готово.
- */
-const BelowFold = lazy(() =>
-  import('./components/BelowFold').then((m) => ({ default: m.BelowFold })),
-)
-
-/** Заглушка на время загрузки чанка, сохраняет высоту и якоря секций. */
-function Placeholder({ height = 640 }: { height?: number }) {
-  return <div style={{ minHeight: height }} aria-hidden="true" />
+const aliases: Record<string, string> = {
+  '#projects': '#chapter-builder',
+  '#services': '#offer-web',
+  '#contact': '#chapter-contact',
+  '#about': '#wall-team',
 }
 
 export default function App() {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const initialHash = useRef(aliases[window.location.hash] ?? window.location.hash)
+
   useEffect(() => {
-    const warm = () => {
-      void import('./components/BelowFold')
+    const syncToScene = () => frame.current?.contentWindow?.postMessage({
+      type: 'portfolio:navigate',
+      hash: aliases[window.location.hash] ?? window.location.hash,
+    }, window.location.origin)
+    const syncFromScene = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow) return
+      if (event.data?.type !== 'portfolio:location' || typeof event.data.hash !== 'string') return
+      if (!/^#[a-zA-Z0-9-]*$/.test(event.data.hash)) return
+      if (window.location.hash !== event.data.hash) window.history.replaceState(null, '', event.data.hash)
     }
-
-    // Подгружаем заранее: по первому касанию/прокрутке и в простое.
-    const idle = window.requestIdleCallback
-    if (typeof idle === 'function') idle(warm, { timeout: 2000 })
-    else window.setTimeout(warm, 1200)
-
-    const onFirstScroll = () => {
-      warm()
-      window.removeEventListener('scroll', onFirstScroll)
+    window.addEventListener('hashchange', syncToScene)
+    window.addEventListener('message', syncFromScene)
+    return () => {
+      window.removeEventListener('hashchange', syncToScene)
+      window.removeEventListener('message', syncFromScene)
     }
-    window.addEventListener('scroll', onFirstScroll, { passive: true, once: true })
   }, [])
 
   return (
-    <div className="min-h-screen bg-canvas">
-      <Header />
-      <main>
-        <Hero />
-        <Suspense fallback={<Placeholder height={1200} />}>
-          <BelowFold />
-        </Suspense>
-      </main>
-      <Footer />
-    </div>
+    <iframe
+      ref={frame}
+      src={`${import.meta.env.BASE_URL}studio-exact/index.html?panels=2${initialHash.current}`}
+      title="Илья — интерактивное портфолио: проекты, услуги и контакты"
+      style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 0, background: '#f0f3f1' }}
+    />
   )
 }
