@@ -5,7 +5,7 @@ import { addStudioDepth, cullDarkLightContributions, indexExtrudedPanel, sortStu
 import { bakeFloorDaylight, bakeSurfaceOcclusion } from './studio-surface-occlusion.js?v=interior-audit-38';
 import { createDeskProps } from './studio-desk-props.js?v=interior-audit-39';
 import { addOfficeDaylight, addWindowFill, captureOfficeReflections } from './studio-lighting.js?v=exhibits-35';
-import { createOfficeSurfaces } from './studio-room-materials.js?v=hardware-25';
+import { createOfficeSurfaces } from './studio-room-materials.js?v=mobile-assets-1';
 import {
   advanceStudioProgress, createStudioRoute, cursorLookAngles, sampleStudioRoute, studioCameraFov, DESK_ROUTE_END,
   GALLERY_ENTRY, GALLERY_OVERVIEW, GALLERY_STANDS, GALLERY_STAND_SIZE, GALLERY_TEXT_START, GALLERY_WALL, STUDIO_ARCH,
@@ -458,6 +458,8 @@ async function showScene() {
 document.querySelectorAll('[data-jump]').forEach(control => {
   control.addEventListener('click', event => {
     event.preventDefault();
+    const mobileMenu = control.closest('.mobile-nav');
+    if (mobileMenu) mobileMenu.open = false;
     if (starting && !engine && Object.hasOwn(deskLayout, control.dataset.jump)) {
       void caseViewer.open(control.dataset.jump, control);
       return;
@@ -1541,7 +1543,8 @@ async function createStudio() {
     measureRouteStops();
     stageWidth = canvas.clientWidth || document.documentElement.clientWidth;
     stageHeight = canvas.clientHeight || innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, compact() ? 1.45 : 1.65));
+    const pixelRatioCap = compact() ? (innerWidth <= 480 ? 1.25 : 1.4) : 1.65;
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatioCap));
     renderer.setSize(stageWidth, stageHeight, false);
     camera.aspect = stageWidth / stageHeight;
     camera.updateProjectionMatrix();
