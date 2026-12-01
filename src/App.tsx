@@ -9,7 +9,9 @@ const aliases: Record<string, string> = {
 
 export default function App() {
   const frame = useRef<HTMLIFrameElement>(null)
-  const initialHash = useRef(aliases[window.location.hash] ?? window.location.hash)
+  // Every fresh page load starts in the studio scene. Navigation hashes are
+  // still synchronized after the iframe has loaded.
+  const initialHash = useRef('#studio')
 
   useEffect(() => {
     const syncToScene = () => frame.current?.contentWindow?.postMessage({
