@@ -248,7 +248,7 @@ export function paintGallerySign(context, width, height, sign, side, preview) {
   }
   context.restore();
 
-  const captions = { web: 'AUTOHUB', teams: 'NEXORA', ai: 'AI SALES AGENT', updates: 'LUMI AI' };
+  const captions = { web: 'АВТОТЕХ', teams: 'NEXORA', ai: 'AI SALES AGENT', updates: 'LUMI AI' };
   context.fillStyle = '#647b72';
   context.font = '650 13px "Golos Text Variable", "Segoe UI", sans-serif';
   if (!reel) context.fillText(captions[sign.dataset.art] || 'ПРОЕКТ', media.left, 226);

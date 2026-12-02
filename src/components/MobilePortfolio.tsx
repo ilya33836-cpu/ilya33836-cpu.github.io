@@ -13,6 +13,10 @@ const services = [
   ['Telegram-боты', 'От 15 000 ₽', 'Консультации, запись, анкеты, уведомления и интеграции с CRM.'],
   ['Дизайн и разработка', 'По задаче', 'От прототипа и интерфейса до работающего сайта для бизнеса.'],
 ]
+const serviceProjects: Record<string, string[]> = {
+  'Сайты и лендинги': ['dentaline', 'north-barber', 'autotech-service', 'forma-home'],
+  'Сайт + CRM': ['autohub'],
+}
 const navigation = [
   { id: 'projects', label: 'Проекты', Icon: Grid2X2 },
   { id: 'services', label: 'Услуги', Icon: List },
@@ -108,7 +112,7 @@ export function MobilePortfolio() {
       </section>
       <section id="mobile-services" className="m-section m-services">
         <h2>Услуги и цены</h2><p className="m-section-intro">Выберите задачу — расскажу, что потребуется для запуска.</p>
-        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p>{name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
+        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p>{(serviceProjects[name] || []).map(id => { const project = projects.find(item => item.id === id); return project && <button key={id} className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(project)}>Посмотреть проект {project.title} <ArrowUpRight size={18}/></button> })}{name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
         <p className="m-price-note">Итоговая стоимость зависит от объёма работ и интеграций. Уточню её после обсуждения задачи.</p>
       </section>
       <section id="mobile-about" className="m-section m-about"><p className="m-kicker">Обо мне</p><h2>Илья —<br/>веб-разработчик</h2><p>Разрабатываю сайты, Web App, CRM, SaaS, AI-агентов и Telegram-ботов под ключ. Помогаю превратить задачу бизнеса в работающий цифровой продукт.</p><div className="m-stack">{['React', 'TypeScript', 'Python', 'FastAPI', 'PostgreSQL', 'AI'].map(item => <span key={item}>{item}</span>)}</div></section>
@@ -118,7 +122,7 @@ export function MobilePortfolio() {
     <nav className="m-bottom-nav" aria-label="Разделы портфолио">{navigation.map(({ id, label, Icon }) => <button key={id} onClick={() => jump(id)} aria-current={active === id ? 'location' : undefined}><Icon size={21}/><span>{label}</span></button>)}</nav>
     <dialog ref={dialog} className={`m-dialog ${opened === 'studio' ? 'm-dialog-studio' : ''}`} onCancel={() => setOpened(null)} aria-label={opened === 'studio' ? '3D-студия' : opened?.title || 'Проект'}>
       <div className="m-dialog-bar"><button autoFocus onClick={() => setOpened(null)}><ArrowLeft size={20}/> К портфолио</button><span>{opened === 'studio' ? '3D-студия' : 'Пример проекта'}</span></div>
-      {opened === 'studio' ? <div className="m-studio-frame">{!studioLoaded && <p className="m-frame-loading" role="status">Открываем студию…</p>}<iframe title="Интерактивная 3D-студия" src={`${assets}index.html?panels=2&v=lumi-fit-4#studio`} onLoad={() => setStudioLoaded(true)}/></div> : opened && <article className="m-project-detail">
+      {opened === 'studio' ? <div className="m-studio-frame">{!studioLoaded && <p className="m-frame-loading" role="status">Открываем студию…</p>}<iframe title="Интерактивная 3D-студия" src={`${assets}index.html?panels=2&v=service-projects-1#studio`} onLoad={() => setStudioLoaded(true)}/></div> : opened && <article className="m-project-detail">
         <h2>{opened.title}</h2><p>{opened.description}</p><img src={opened.image} alt={`Главный экран ${opened.title}`} /><ul>{opened.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
         <a className="m-primary" href={opened.url} target="_blank" rel="noopener noreferrer">Открыть демо <ArrowUpRight size={20}/></a>
         {opened.coldStart && <p className="m-price-note">Первый запуск демо может занять до минуты.</p>}

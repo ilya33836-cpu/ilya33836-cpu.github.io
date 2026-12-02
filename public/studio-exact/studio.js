@@ -16,7 +16,7 @@ import {
   CONTACT_SURFACE, PORTRAIT_CONTACT_SURFACE, TEAM_SURFACE, galleryLinkTransform,
   paintContactWall, paintGallerySign, paintTeamPlate,
   PANEL_WIDTH, PANEL_HEIGHT,
-} from './studio-gallery.js?v=lumi-preview-3';
+} from './studio-gallery.js?v=service-projects-1';
 
 const entryBoot = window.studioBoot;
 await entryBoot?.stylesReady();
@@ -765,7 +765,7 @@ async function createStudio() {
     texture.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
     return texture;
   });
-  const galleryPreviewFiles={web:'portfolio-builder.webp',teams:'portfolio-analytics.webp',ai:'portfolio-knowledge.webp',updates:'lumi-dashboard.webp'};
+  const galleryPreviewFiles={web:'portfolio-community.webp',teams:'portfolio-analytics.webp',ai:'portfolio-knowledge.webp',updates:'lumi-dashboard.webp'};
   const galleryPreviewsReady=Promise.all(corridorSigns.map(async(sign,index)=>{
     const file=galleryPreviewFiles[sign.dataset.art];if(!file)return;
     try {
