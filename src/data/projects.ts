@@ -157,7 +157,6 @@ export const projects: Project[] = [
       'Административная панель для управления системой',
     ],
     featured: true,
-    accounts: [{ role: 'admin', email: 'admin@lumi-demo.local', password: 'LumiDemo2026!Studio' }],
   },
   {
     id: 'autotech-service',
