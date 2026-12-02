@@ -16,7 +16,7 @@ import {
   CONTACT_SURFACE, PORTRAIT_CONTACT_SURFACE, TEAM_SURFACE, galleryLinkTransform,
   paintContactWall, paintGallerySign, paintTeamPlate,
   PANEL_WIDTH, PANEL_HEIGHT,
-} from './studio-gallery.js?v=panels-1';
+} from './studio-gallery.js?v=lumi-preview-3';
 
 const entryBoot = window.studioBoot;
 await entryBoot?.stylesReady();
@@ -765,7 +765,7 @@ async function createStudio() {
     texture.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
     return texture;
   });
-  const galleryPreviewFiles={web:'portfolio-builder.webp',teams:'portfolio-analytics.webp',ai:'portfolio-knowledge.webp',updates:'portfolio-community.webp'};
+  const galleryPreviewFiles={web:'portfolio-builder.webp',teams:'portfolio-analytics.webp',ai:'portfolio-knowledge.webp',updates:'lumi-dashboard.webp'};
   const galleryPreviewsReady=Promise.all(corridorSigns.map(async(sign,index)=>{
     const file=galleryPreviewFiles[sign.dataset.art];if(!file)return;
     try {
@@ -850,6 +850,12 @@ async function createStudio() {
     const height=source.videoHeight||source.naturalHeight||source.height;
     if(!width||!height)return;
     const mediaAspect=width/height,screenAspect=screen.userData.width/screen.userData.height;
+    if (screen.userData.case === 'messenger') {
+      // Frame the dashboard workspace, excluding the sidebar and outer whitespace.
+      texture.repeat.set(.735,.84);
+      texture.offset.set(.19,.11);
+      return;
+    }
     texture.repeat.set(Math.max(1,screenAspect/mediaAspect),Math.max(1,mediaAspect/screenAspect));
     texture.offset.set((1-texture.repeat.x)/2,(1-texture.repeat.y)/2);
   }
