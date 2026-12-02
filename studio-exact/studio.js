@@ -883,8 +883,9 @@ async function createStudio() {
       }
       return originalPromise;
     };
+    const posterFile = id === 'messenger' ? 'desk-messenger-dashboard.webp' : `desk-${id}.webp`;
     const loadPoster = () => originalReady ? Promise.resolve() :
-      loader.loadAsync(`apple-media/desk-${id}.webp?v=${id === 'builder' ? 'coffee-3' : 'exhibits-6'}`).then(texture => {
+      loader.loadAsync(`apple-media/${posterFile}?v=lumi-dashboard-1`).then(texture => {
         if (originalReady) texture.dispose();
         else showPoster(texture);
       }).catch(screen.userData.loadOriginal);
