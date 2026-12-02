@@ -851,9 +851,9 @@ async function createStudio() {
     if(!width||!height)return;
     const mediaAspect=width/height,screenAspect=screen.userData.width/screen.userData.height;
     if (screen.userData.case === 'messenger') {
-      // Frame the dashboard workspace, excluding the sidebar and outer whitespace.
-      texture.repeat.set(.735,.84);
-      texture.offset.set(.19,.11);
+      // The LUMI display matches the source screenshot aspect ratio.
+      texture.repeat.set(1,1);
+      texture.offset.set(0,0);
       return;
     }
     texture.repeat.set(Math.max(1,screenAspect/mediaAspect),Math.max(1,mediaAspect/screenAspect));
