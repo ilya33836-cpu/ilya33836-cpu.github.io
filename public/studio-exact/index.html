@@ -49,11 +49,10 @@
       let progress = 0;
       let watchdog;
       function watchForStall() {
-        clearTimeout(watchdog);
+        if (watchdog) return;
         watchdog = setTimeout(() => {
-          if (boot.reason === 'module-error') boot.fallback('startup-timeout');
-          else root.classList.add('studio-load-wait');
-        }, 45000);
+          boot.fallback('startup-timeout');
+        }, 8000);
       }
       const boot = window.studioBoot = {
         active: true,
@@ -83,7 +82,10 @@
           return stylesReady;
         },
         finish(mode = 'ready') {
-          if (!boot.active) return;
+          if (!boot.active) {
+            if (boot.mode === 'preview') root.dataset.studioBoot = boot.mode = mode;
+            return;
+          }
           if (mode !== 'fallback') boot.advance(100);
           boot.active = false;
           boot.mode = mode;
@@ -95,15 +97,18 @@
           document.getElementById('studio-entry')?.setAttribute('aria-hidden', 'true');
         },
         fallback(reason) {
-          if (!boot.active) return;
+          if (!boot.active && boot.mode !== 'preview') return;
           boot.reason = reason;
           if (reason === 'module-error') watchForStall();
           if (boot.onFallback) boot.onFallback();
           else boot.finish('fallback');
         },
       };
-      // A slow connection can keep loading the requested scene. Offer an exit after a stall.
+      // An absolute deadline also covers missing modules and stalled CSS/fonts.
       watchForStall();
+      setTimeout(() => {
+        if (boot.active) root.classList.add('studio-load-wait');
+      }, 1800);
       addEventListener('error', event => {
         if (event.target?.matches?.('script[data-studio-main]')) boot.fallback('module-error');
       }, true);
@@ -145,14 +150,14 @@
 <link data-studio-style="" href="apple-fonts.css?v=fonts-1" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
 <link data-studio-style="" href="apple.css?v=frame-index-2" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
 <link data-studio-style="" href="apple-services.css?v=case-send-3" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="studio.css?v=service-projects-1" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="studio.css?v=startup-1" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
 <link data-studio-style="" href="studio-contact-key.css?v=plane-center-1" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
 <link data-studio-style="" href="studio-cases.css?v=exhibits-36" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
 <noscript>
 <link href="apple-fonts.css?v=fonts-1" rel="stylesheet"/>
 <link href="apple.css?v=frame-index-2" rel="stylesheet"/>
 <link href="apple-services.css?v=case-send-3" rel="stylesheet"/>
-<link href="studio.css?v=service-projects-1" rel="stylesheet"/>
+<link href="studio.css?v=startup-1" rel="stylesheet"/>
 <link href="studio-contact-key.css?v=plane-center-1" rel="stylesheet"/>
 <link href="studio-cases.css?v=exhibits-36" rel="stylesheet"/>
 </noscript>
@@ -196,8 +201,8 @@
     }
   </script>
 <script defer="" src="case-gallery.js?v=exhibits-30"></script>
-<script defer="" src="studio-entry.js?v=entry-4"></script>
-<script data-studio-main="" src="studio.js?v=service-projects-1" type="module"></script>
+<script defer="" src="studio-entry.js?v=startup-1"></script>
+<script data-studio-main="" src="studio.js?v=startup-1" type="module"></script>
 
 <link href="../favicon.svg" rel="icon" type="image/svg+xml"/><link href="portfolio.css?v=mobile-7" rel="stylesheet"/></head>
 <body>

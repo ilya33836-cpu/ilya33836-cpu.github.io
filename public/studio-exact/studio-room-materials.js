@@ -1,101 +1,15 @@
+import { officePixels } from './studio-material-pixels.js?v=startup-1';
+
 // Material detail belongs to the physical office; product screens keep their original pixels.
 export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { loadScans = typeof document !== 'undefined' } = {}) {
-  function hash(x, y, seed) {
-    let n = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ seed;
-    n = Math.imul(n ^ (n >>> 13), 1274126177);
-    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
-  }
-  const smooth = t => t * t * (3 - 2 * t);
-  const mix = (a, b, t) => a + (b - a) * t;
-  function noise(u, v, cells, seed) {
-    const x = u * cells, y = v * cells;
-    const ix = Math.floor(x), iy = Math.floor(y);
-    const tx = smooth(x - ix), ty = smooth(y - iy);
-    const sample = (a, b) => hash((a % cells + cells) % cells, (b % cells + cells) % cells, seed);
-    return mix(mix(sample(ix, iy), sample(ix + 1, iy), tx),
-      mix(sample(ix, iy + 1), sample(ix + 1, iy + 1), tx), ty) - .5;
-  }
+  const pixelCache = new Map();
   function texture(kind, channel, size) {
+    const key = `${kind}/${size}/${channel}`;
+    const data = pixelCache.get(key) ?? officePixels(kind, size, [channel])[channel];
+    pixelCache.delete(key);
     const result = textureCanvas(size, size, (ctx, width, height) => {
       const pixels = ctx.createImageData(width, height);
-      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-        const u = x / width, v = y / height;
-        const fine = hash(x, y, 9187) - .5;
-        const cloud = noise(u, v, 4, 142) * .66 + noise(u, v, 16, 243) * .34;
-        let base, grain, relief, rough = 245;
-        switch (kind) {
-          case 'plaster':
-            base = [220, 216, 207]; grain = cloud * 14 + fine * 6;
-            relief = 128 + cloud * 27 + fine * 26; break;
-          case 'stone': {
-            const mineral = noise(u, v, 64, 332);
-            const pore = hash(x, y, 711) > .994 ? -20 : 0;
-            base = [215, 209, 197]; grain = cloud * 15 + mineral * 7 + fine * 3 + pore;
-            relief = 128 + mineral * 20 + fine * 8 + pore; rough = 238 + cloud * 12; break;
-          }
-          case 'oak':
-          case 'oakFloor': {
-            const fibre = noise(u + Math.sin(v * Math.PI * 2) * .006, v, 128, 871);
-            const wave = Math.sin((u * 92 + Math.sin(v * Math.PI * 2) * .24) * Math.PI * 2);
-            const board = Math.floor(u * 8);
-            const seam = kind === 'oakFloor' && (u * 8 % 1 < .012) ? -24 : 0;
-            const boardTone = kind === 'oakFloor' ? (hash(board, 0, 31) - .5) * 13 : 0;
-            base = [175, 151, 119]; grain = cloud * 13 + fibre * 13 + wave * 2 + fine * 3 + seam + boardTone;
-            relief = 128 + fibre * 18 + wave * 5 + seam * 1.5; rough = 236 + fibre * 12; break;
-          }
-          case 'carpet': {
-            const col = Math.floor(u * 4), row = Math.floor(v * 4);
-            const thread = Math.sin(((col + row) % 2 ? x : y) * Math.PI) * 3;
-            const seam = u * 4 % 1 < .004 || v * 4 % 1 < .004 ? -7 : 0;
-            base = [153, 153, 143]; grain = (hash(col, row, 88) - .5) * 9 + fine * 18 + thread + seam;
-            relief = 128 + fine * 72 + thread * 2; rough = 252; break;
-          }
-          case 'fabric': {
-            const weave = Math.sin(x * Math.PI / 2) * 5 + Math.sin(y * Math.PI / 2) * 5;
-            base = [103, 115, 112]; grain = fine * 13 + cloud * 9 + weave;
-            relief = 128 + weave * 4 + fine * 25; rough = 250; break;
-          }
-          case 'metal': {
-            const brush = (hash(Math.floor(u*12), y, 89) - .5) * 20;
-            const machining = Math.sin(y * Math.PI * .72 + noise(u,v,8,42)*2.1) * 3;
-            base = [225, 226, 224]; grain = brush * .22 + machining + cloud * 3 + fine;
-            relief = 128 + brush * .60 + machining * .5 + fine * 3;
-            rough = 158 + brush * 1.1 + cloud * 17; break;
-          }
-          case 'leaf': {
-            const vein = Math.abs(u - .5) < .008 ? 14 : 0;
-            const ribs = Math.pow(Math.max(0, Math.cos((v + Math.abs(u - .5) * .62) * Math.PI * 32)), 18) * 7;
-            base = [201, 214, 179]; grain = cloud * 9 + fine * 3 + vein + ribs;
-            relief = 128 + vein + ribs; rough = 231; break;
-          }
-          case 'stoneware': {
-            const sx=u*96,sy=v*96,cx=Math.floor(sx),cy=Math.floor(sy);
-            const active=hash(cx,cy,671)>.965;
-            const dx=sx-cx-(.18+hash(cx,cy,918)*.64),dy=sy-cy-(.18+hash(cx,cy,412)*.64);
-            const fleck=active ? -38*Math.max(0,1-Math.hypot(dx,dy)/(.10+hash(cx,cy,211)*.17)) : 0;
-            base = [228, 224, 207]; grain = cloud * 18 + fine * 4 + fleck;
-            relief = 128 + cloud * 7 + fine * 5 + fleck * .10;
-            rough = 185 + cloud * 22 + fleck * .3; break;
-          }
-          case 'paper': {
-            const fibre = noise(u, v, 128, 521) * 9;
-            base = [244, 240, 225]; grain = fibre + fine * 4 + cloud * 4;
-            relief = 128 + fibre * 2 + fine * 7; rough = 254; break;
-          }
-          case 'lacquer':
-            base = [230, 232, 223]; grain = fine * 3 + cloud * 4;
-            relief = 128 + fine * 7; rough = 215 + cloud * 14; break;
-          case 'soil':
-            base = [82, 73, 60]; grain = noise(u, v, 64, 51) * 40 + fine * 23;
-            relief = 128 + grain; rough = 255; break;
-          default:
-            base = [238, 236, 229]; grain = cloud * 4 + fine * 4;
-            relief = 128 + fine * 15; rough = 244;
-        }
-        const offset = (y * width + x) * 4;
-        for (let c = 0; c < 3; c++) pixels.data[offset + c] = channel === 'color' ? base[c] + grain : channel === 'height' ? relief : rough;
-        pixels.data[offset + 3] = 255;
-      }
+      pixels.data.set(data);
       ctx.putImageData(pixels, 0, 0);
     });
     result.name = `Office ${kind} ${channel}`;
@@ -105,15 +19,52 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     return result;
   }
   const scannedKinds = ['oak', 'oakFloor', 'fabric', 'plaster', 'stone'];
-  const maps = Object.fromEntries(['plaster', 'stone', 'oak', 'oakFloor', 'carpet', 'fabric', 'metal', 'ceramic', 'leaf', 'soil', 'stoneware', 'paper', 'lacquer']
-    .map(kind => {
-      // Avoid generating large fallback maps on the main thread when a real
-      // scan is about to replace them. The full fallback is built only on error.
-      const placeholder = loadScans && scannedKinds.includes(kind);
-      const colorSize = placeholder ? 32 : ['stoneware','paper'].includes(kind) ? 1024 : 512;
-      const detail = ['metal','stoneware','ceramic','paper','lacquer'].includes(kind);
-      return [kind, { color: texture(kind, 'color', colorSize), height: texture(kind, 'height', placeholder ? 128 : detail ? 512 : 256), roughness: texture(kind, 'roughness', placeholder ? 32 : detail ? 512 : 256) }];
-    }));
+  const kinds = ['plaster', 'stone', 'oak', 'oakFloor', 'carpet', 'fabric', 'metal', 'ceramic', 'leaf', 'soil', 'stoneware', 'paper', 'lacquer'];
+  const plan = kinds.flatMap(kind => {
+    const placeholder = loadScans && scannedKinds.includes(kind);
+    const detail = ['metal','stoneware','ceramic','paper','lacquer'].includes(kind);
+    const sizes = {
+      color: placeholder ? 32 : ['stoneware','paper'].includes(kind) ? 1024 : 512,
+      height: placeholder ? 128 : detail ? 512 : 256,
+      roughness: placeholder ? 32 : detail ? 512 : 256,
+    };
+    return [...new Set(Object.values(sizes))].map(size => ({ kind, size,
+      channels: Object.keys(sizes).filter(channel => sizes[channel] === size) }));
+  });
+  const maps = Object.fromEntries(kinds.map(kind => [kind, {}]));
+  function generate() {
+    return plan.map(job => ({ ...job, pixels: officePixels(job.kind, job.size, job.channels) }));
+  }
+  function install(results) {
+    for (const { kind, size, pixels } of results) {
+      for (const [channel, data] of Object.entries(pixels)) {
+        pixelCache.set(`${kind}/${size}/${channel}`, data);
+        maps[kind][channel] = texture(kind, channel, size);
+      }
+    }
+  }
+  // Noise generation is independent of WebGL. Keep it off the UI thread and
+  // overlap it with scan downloads; all original sizes and pixels are retained.
+  function generateInBackground() {
+    return new Promise((resolve, reject) => {
+      let worker;
+      try { worker = new Worker(new URL('./studio-material-worker.js?v=startup-1', import.meta.url), { type: 'module' }); }
+      catch (error) { reject(error); return; }
+      const timer = setTimeout(() => { worker.terminate(); reject(new Error('Material worker timeout')); }, 15000);
+      const settle = (callback, value) => { clearTimeout(timer); worker.terminate(); callback(value); };
+      worker.onmessage = event => settle(resolve, event.data);
+      worker.onerror = event => { event.preventDefault(); settle(reject, new Error(event.message)); };
+      worker.onmessageerror = () => settle(reject, new Error('Invalid material data'));
+      worker.postMessage(plan);
+    });
+  }
+  let proceduralReady;
+  if (loadScans && typeof Worker !== 'undefined') {
+    proceduralReady = generateInBackground().catch(() => generate()).then(install);
+  } else {
+    install(generate());
+    proceduralReady = Promise.resolve();
+  }
 
   // Real, matched scans are local assets. Nothing is fetched from a third-party
   // service at runtime. Wait for ready before assigning materials / compiling.
@@ -137,9 +88,11 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
         return [channel,configureScan(await loader.loadAsync(file.href),kind,channel)];
       }));
       const scanned = Object.fromEntries(entries);
+      await proceduralReady;
       maps[kind].color.dispose();maps[kind].roughness.dispose();
       Object.assign(maps[kind],scanned,{ scanned: true });
     } catch (error) {
+      await proceduralReady;
       maps[kind].color.dispose();maps[kind].height.dispose();maps[kind].roughness.dispose();
       Object.assign(maps[kind],{color:texture(kind,'color',512),height:texture(kind,'height',256),roughness:texture(kind,'roughness',256)});
       loadErrors.push(kind);
@@ -151,7 +104,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       maps.carpet.color.dispose();maps.carpet.roughness.dispose();
       Object.assign(maps.carpet,{color:maps.fabric.color,normal:maps.fabric.normal,roughness:maps.fabric.roughness,scanned:true});
     }
-  }) : Promise.resolve();
+  }) : proceduralReady;
 
   function worldUV(material, tile, kind) {
     const wood = kind === 'oak' || kind === 'oakFloor';

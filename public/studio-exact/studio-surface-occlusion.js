@@ -42,14 +42,17 @@ export function bakeSurfaceOcclusion(THREE, surface, bounds, blockers, maxSize, 
         const localZ = Math.abs(s * dx + c * dz);
         let distance;
         if (ellipse) {
-          distance = (Math.hypot(localX / halfWidth, localZ / halfDepth) - 1) * Math.min(halfWidth, halfDepth);
+          const nx = localX / halfWidth, nz = localZ / halfDepth;
+          distance = (Math.sqrt(nx * nx + nz * nz) - 1) * Math.min(halfWidth, halfDepth);
         } else {
           const edgeX = localX - halfWidth + round;
           const edgeZ = localZ - halfDepth + round;
-          distance = Math.hypot(Math.max(edgeX, 0), Math.max(edgeZ, 0)) + Math.min(Math.max(edgeX, edgeZ), 0) - round;
+          const dx = Math.max(edgeX, 0), dz = Math.max(edgeZ, 0);
+          distance = Math.sqrt(dx * dx + dz * dz) + Math.min(Math.max(edgeX, edgeZ), 0) - round;
         }
-        const spread = Math.max(0, distance) / softness;
-        values[row * columns + column] *= 1 - strength * Math.exp(-spread * spread);
+        // Inside a footprint the falloff is exactly one, with no exp needed.
+        const spread = distance / softness;
+        values[row * columns + column] *= 1 - strength * (distance <= 0 ? 1 : Math.exp(-spread * spread));
       }
     }
   }
