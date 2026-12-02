@@ -141,8 +141,8 @@ export const projects: Project[] = [
     description:
       'ИИ-администратор для бизнеса, который автоматически общается с клиентами, консультирует по услугам и ценам, собирает заявки и передаёт обращения сотрудникам. Также доступен как Telegram-бот: @DEMOTESTONGS_bot.',
     url: 'https://lumi-ai-receptionist.vercel.app/',
-    image: '/projects/ai-receptionist-1.png',
-    gallery: ['/projects/ai-receptionist-1.png'],
+    image: '/projects/lumi-dashboard.png',
+    gallery: ['/projects/lumi-dashboard.png'],
     stack: ['React'],
     features: [
       'Автоматические ответы клиентам с помощью ИИ',
