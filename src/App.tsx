@@ -44,7 +44,7 @@ export default function App() {
   return (
     <iframe
       ref={frame}
-      src={`${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=studio-fast-1${initialHash.current}`}
+      src={`${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=automation-lumi-1${initialHash.current}`}
       title="Илья — интерактивное портфолио: проекты, услуги и контакты"
       style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', border: 0, background: '#f0f3f1' }}
     />

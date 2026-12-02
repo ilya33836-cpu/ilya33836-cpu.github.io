@@ -20,6 +20,7 @@ const navigation = [
   { id: 'contact', label: 'Связаться', Icon: Send },
 ]
 const landingIds = new Set(['dentaline', 'north-barber', 'autotech-service', 'forma-home'])
+const lumiProject = projects.find(project => project.id === 'ai-receptionist')
 
 export function MobilePortfolio() {
   const [filter, setFilter] = useState('Все')
@@ -107,7 +108,7 @@ export function MobilePortfolio() {
       </section>
       <section id="mobile-services" className="m-section m-services">
         <h2>Услуги и цены</h2><p className="m-section-intro">Выберите задачу — расскажу, что потребуется для запуска.</p>
-        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p><a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
+        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p>{name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
         <p className="m-price-note">Итоговая стоимость зависит от объёма работ и интеграций. Уточню её после обсуждения задачи.</p>
       </section>
       <section id="mobile-about" className="m-section m-about"><p className="m-kicker">Обо мне</p><h2>Илья —<br/>веб-разработчик</h2><p>Разрабатываю сайты, Web App, CRM, SaaS, AI-агентов и Telegram-ботов под ключ. Помогаю превратить задачу бизнеса в работающий цифровой продукт.</p><div className="m-stack">{['React', 'TypeScript', 'Python', 'FastAPI', 'PostgreSQL', 'AI'].map(item => <span key={item}>{item}</span>)}</div></section>
