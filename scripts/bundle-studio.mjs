@@ -26,7 +26,8 @@ const { outputFiles } = await build({
 // small downloads. Importing it never starts a second renderer.
 const moduleCode = `export async function startStudio(){\n${outputFiles[0].text}\n}\n`;
 const compressed = gzipSync(moduleCode, { level: 9 });
-const version = createHash('sha256').update(moduleCode).digest('hex').slice(0, 12);
+const sha256 = createHash('sha256').update(moduleCode).digest('hex');
+const version = sha256.slice(0, 12);
 const partDirectory = `studio-start-parts/${version}`;
 const partSize = 12 * 1024;
 const sizes = [];
@@ -50,7 +51,7 @@ for (const [index, [link]] of styleLinks.entries()) {
 }
 
 const loader = await readFile('scripts/studio-module-loader.js', 'utf8');
-const manifest = { entry: `./studio-start.js?v=${version}`, partDirectory, sizes };
+const manifest = { entry: `./studio-start.js?v=${version}`, partDirectory, sizes, sha256 };
 bundledHtml = bundledHtml
   .replace(/<noscript>\s*<link href="apple-fonts\.css[^]*?<\/noscript>/, '')
   .replace(entry[0], () => `<script data-studio-main type="module">\n${loader}\nloadStudio(${JSON.stringify(manifest)});\n</script>`);
