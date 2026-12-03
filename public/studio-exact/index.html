@@ -76,6 +76,7 @@
         stylesReady() {
           if (stylesReady) return stylesReady;
           const sheets = [...document.querySelectorAll('link[data-studio-style]')];
+          if (!sheets.length) boot.advance(26);
           let settled = 0;
           stylesReady = Promise.all(sheets.map(link =>
             (link.sheet || link.dataset.loaded ? Promise.resolve() : new Promise(resolve => {
@@ -189,47 +190,9 @@
 <link as="image" fetchpriority="high" href="apple-media/studio-palette-wide.webp?v=studio-palette-49" media="(min-width: 761px) and (aspect-ratio &gt; 3/2)" rel="preload"/>
 <link as="image" fetchpriority="high" href="apple-media/studio-palette-tablet.webp?v=studio-palette-49" media="(min-width: 761px) and (max-aspect-ratio: 3/2)" rel="preload"/>
 <link as="image" fetchpriority="high" href="apple-media/studio-palette-mobile.webp?v=studio-palette-49" media="(max-width: 760px)" rel="preload"/>
-<link href="studio-route.js?v=exhibits-6" rel="modulepreload"/>
-<link href="studio-gallery.js?v=service-projects-1" rel="modulepreload"/>
-<link href="studio-cases.js?v=exhibits-37" rel="modulepreload"/>
-<script>
-    if (!location.hash.startsWith('#case-') && !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) {
-      const modules = ['studio-vendor/three.core.min.js', 'studio-vendor/three.module.min.js',
-        'studio-vendor/RoundedBoxGeometry.js?v=indexed-1', 'studio-vendor/RoomEnvironment.js',
-        'studio-room.js?v=boot-guard-1', 'studio-batching.js?v=fast-start-1'];
-      const suffix = matchMedia('(max-width: 760px)').matches ? '-1k' : '';
-      if (typeof DecompressionStream === 'function') {
-        const reflection = document.createElement('link');
-        reflection.rel = 'preload'; reflection.as = 'fetch'; reflection.crossOrigin = 'anonymous';
-        reflection.href = `apple-media/generated/office-reflections-${suffix ? 'compact' : 'wide'}.bin.gz?v=1`;
-        document.head.append(reflection);
-      }
-      for (const kind of ['oak', 'oakFloor', 'fabric', 'plaster', 'stone']) {
-        for (const channel of ['color', 'normal', 'roughness']) {
-          const link = document.createElement('link');
-          link.rel = 'preload'; link.as = 'image';
-          // Three's TextureLoader uses anonymous CORS even on the same origin.
-          // Matching the mode lets it reuse this request instead of downloading twice.
-          link.crossOrigin = 'anonymous';
-          link.fetchPriority = 'low';
-          link.href = `apple-media/materials/${kind}-${channel}${channel === 'color' ? suffix : ''}.webp?v=startup-1`;
-          document.head.append(link);
-        }
-      }
-      if (['#chapter-contact', '#contact', '#wall-team', '#about'].includes(location.hash)) {
-        modules.push('studio-contact-assembly.js?v=rotor-1', 'studio-contact-blueprint.js?v=circuit-2', 'studio-contact-circuit.js?v=circuit-1');
-      }
-      for (const file of modules) {
-        const link = document.createElement('link');
-        link.rel = 'modulepreload';
-        link.href = file;
-        document.head.append(link);
-      }
-    }
-  </script>
 <script async="" src="case-gallery.js?v=exhibits-30"></script>
 <script async="" src="studio-entry.js?v=boot-guard-1"></script>
-<script data-studio-main="" src="studio.js?v=boot-guard-1" type="module"></script>
+<script data-studio-main="" src="studio.js?v=boot-guard-2" type="module"></script>
 
 <link href="../favicon.svg" rel="icon" type="image/svg+xml"/><link data-studio-style="" href="portfolio.css?v=mobile-7" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/></head>
 <body>

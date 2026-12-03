@@ -1,12 +1,12 @@
 import { officePixels } from './studio-material-pixels.js?v=startup-1';
 
-function loadStartupTexture(loader, url) {
+function loadStartupTexture(loader, url, remaining) {
   return new Promise((resolve, reject) => {
     let expired = false;
     const timer = setTimeout(() => {
       expired = true;
       reject(new Error(`Texture download timed out: ${url.pathname}`));
-    }, 5500);
+    }, remaining);
     loader.loadAsync(url.href).then(map => {
       clearTimeout(timer);
       if (expired) map.dispose();
@@ -15,6 +15,36 @@ function loadStartupTexture(loader, url) {
       clearTimeout(timer);
       reject(error);
     });
+  });
+}
+
+function createStartupTextureLoader(THREE) {
+  const loader = new THREE.TextureLoader();
+  const scans = [];
+  const generated = [];
+  const deadline = performance.now() + 5500;
+  let active = 0;
+
+  function drain() {
+    while (active < 6 && (scans.length || generated.length)) {
+      const { url, resolve, reject } = scans.shift() ?? generated.shift();
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) {
+        reject(new Error(`Texture download timed out: ${url.pathname}`));
+        continue;
+      }
+
+      active++;
+      loadStartupTexture(loader, url, remaining).then(resolve, reject).finally(() => {
+        active--;
+        drain();
+      });
+    }
+  }
+
+  return (url, scan = false) => new Promise((resolve, reject) => {
+    (scan ? scans : generated).push({ url, resolve, reject });
+    queueMicrotask(drain);
   });
 }
 
@@ -76,9 +106,9 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       worker.postMessage(jobs);
     });
   }
+  const loadTexture = loadScans ? createStartupTextureLoader(THREE) : null;
   let proceduralReady;
   if (loadScans) {
-    const loader = new THREE.TextureLoader();
     proceduralReady = Promise.all(plan.map(async ({ kind, size, channels }) => {
       if (scannedKinds.includes(kind)) {
         install([{ kind, size, pixels: officePixels(kind, size, channels) }]);
@@ -86,7 +116,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       }
       const results = await Promise.allSettled(channels.map(async channel => {
         const file = new URL(`./apple-media/generated/${kind}-${channel}.png?v=1`, import.meta.url);
-        const map = await loadStartupTexture(loader, file);
+        const map = await loadTexture(file);
         map.name = `Office ${kind} ${channel}`;
         map.colorSpace = channel === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         map.wrapS = map.wrapT = THREE.RepeatWrapping;
@@ -121,13 +151,12 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     return texture;
   }
   const ready = loadScans ? Promise.all(scannedKinds.map(async kind => {
-    const loader = new THREE.TextureLoader();
     try {
       const results = await Promise.allSettled(['color','normal','roughness'].map(async channel => {
         const suffix = channel === 'color' && compactScans ? '-1k' : '';
         const file = new URL(`./apple-media/materials/${kind}-${channel}${suffix}.webp`,import.meta.url);
         file.search = '?v=startup-1';
-        return [channel,configureScan(await loadStartupTexture(loader, file),kind,channel)];
+        return [channel,configureScan(await loadTexture(file, true),kind,channel)];
       }));
       const entries = results.filter(result => result.status === 'fulfilled').map(result => result.value);
       const failed = results.find(result => result.status === 'rejected');

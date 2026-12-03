@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build:client": "tsc -b && vite build",
+    "build:client": "tsc -b && vite build && node scripts/bundle-studio.mjs",
     "build:server": "esbuild server/lead.ts --bundle --format=esm --platform=node --outfile=deploy/lead.mjs",
     "build": "npm run build:client && npm run build:server",
     "preview": "vite preview",
