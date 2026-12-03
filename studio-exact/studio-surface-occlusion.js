@@ -1,11 +1,26 @@
 // Bake contact and broad ambient shadows into a separate linear texture.
 // The tiled material scans and the renderer's moving direct shadows stay independent.
 export function bakeSurfaceOcclusion(THREE, surface, bounds, blockers, maxSize, tileSize = 0, projection = {}) {
+  const { columns, rows, values } = surfaceOcclusionPixels(bounds, blockers, maxSize, tileSize);
+  return applySurfaceOcclusion(THREE, surface, bounds, columns, rows, values, projection);
+}
+
+// The empty floor and the furnished floor share the same room shadows.
+// Accumulate the furniture only on a copy so both outputs keep the exact falloff.
+export function bakeFloorOcclusionPair(THREE, surface, bounds, room, furniture, maxSize, tileSize) {
+  const empty = surfaceOcclusionPixels(bounds, room, maxSize, tileSize);
+  const withoutFurniture = applySurfaceOcclusion(THREE, surface, bounds, empty.columns, empty.rows, empty.values, {});
+  const furnished = surfaceOcclusionPixels(bounds, furniture, maxSize, 0, empty.values);
+  const withFurniture = applySurfaceOcclusion(THREE, surface, bounds, furnished.columns, furnished.rows, furnished.values, {});
+  return { withFurniture, withoutFurniture };
+}
+
+function surfaceOcclusionPixels(bounds, blockers, maxSize, tileSize, initial) {
   const { minX, minZ, width, depth } = bounds;
   const pixelScale = maxSize / Math.max(width, depth);
   const columns = Math.ceil(width * pixelScale);
   const rows = Math.ceil(depth * pixelScale);
-  const values = new Float32Array(columns * rows).fill(1);
+  const values = initial ? initial.slice() : new Float32Array(columns * rows).fill(1);
   const stepX = width / columns;
   const stepZ = depth / rows;
   if (tileSize) {
@@ -57,7 +72,12 @@ export function bakeSurfaceOcclusion(THREE, surface, bounds, blockers, maxSize, 
     }
   }
 
-  const bytes = Uint8Array.from(values, value => Math.round(Math.max(.16, value) * 255));
+  return { columns, rows, values };
+}
+
+function applySurfaceOcclusion(THREE, surface, { minX, minZ, width, depth }, columns, rows, values, projection) {
+  const bytes = new Uint8Array(values.length);
+  for (let index = 0; index < values.length; index++) bytes[index] = Math.round(Math.max(.16, values[index]) * 255);
   const map = new THREE.DataTexture(bytes, columns, rows, THREE.RedFormat);
   map.name = `${surface.name} ambient occlusion`;
   map.channel = 1;

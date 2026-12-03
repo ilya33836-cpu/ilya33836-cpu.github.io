@@ -143,12 +143,12 @@
 <meta content="Сайты, CRM, Telegram-боты и AI-агенты. Восемь проектов в интерактивной 3D-студии. Разработка под ключ." property="og:description"/>
 <meta content="../projects/autohub-home.webp" property="og:image"/>
 <link as="font" crossorigin="" href="apple-media/geologica-cyr.woff2?v=fonts-1" rel="preload" type="font/woff2"/>
-<link data-studio-style="" href="apple-fonts.css?v=fonts-1" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="apple.css?v=frame-index-2" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="apple-services.css?v=case-send-3" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="studio.css?v=route-hide-4" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="studio-contact-key.css?v=plane-center-1" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="studio-cases.css?v=exhibits-36" media="print" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="apple-fonts.css?v=fonts-1" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="apple.css?v=frame-index-2" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="apple-services.css?v=case-send-3" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="studio.css?v=route-hide-4" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="studio-contact-key.css?v=plane-center-1" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="studio-cases.css?v=exhibits-36" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
 <noscript>
 <link href="apple-fonts.css?v=fonts-1" rel="stylesheet"/>
 <link href="apple.css?v=frame-index-2" rel="stylesheet"/>
@@ -159,12 +159,12 @@
 </noscript>
 <style id="studio-first-frame">
     /* A small copy of each desk poster paints with the HTML while the full cover loads. */
-    :root { --desk-first-frame: url("apple-media/studio-palette-wide.webp"); }
+    :root { --desk-first-frame: url("apple-media/studio-palette-wide.webp?v=studio-palette-49"); }
     @media (max-aspect-ratio: 3/2) {
-      :root { --desk-first-frame: url("apple-media/studio-palette-tablet.webp"); }
+      :root { --desk-first-frame: url("apple-media/studio-palette-tablet.webp?v=studio-palette-49"); }
     }
     @media (max-width: 760px) {
-      :root { --desk-first-frame: url("apple-media/studio-palette-mobile.webp"); }
+      :root { --desk-first-frame: url("apple-media/studio-palette-mobile.webp?v=studio-palette-49"); }
     }
     body :is(.intro-fallback, .scene-poster) {
       background-image: var(--desk-first-frame);
@@ -186,12 +186,22 @@
     if (!location.hash.startsWith('#case-') && !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) {
       const modules = ['studio-vendor/three.core.min.js', 'studio-vendor/three.module.min.js',
         'studio-vendor/RoundedBoxGeometry.js?v=indexed-1', 'studio-vendor/RoomEnvironment.js',
-        'studio-room.js?v=startup-2', 'studio-batching.js?v=startup-1'];
+        'studio-room.js?v=fast-start-1', 'studio-batching.js?v=fast-start-1'];
       const suffix = matchMedia('(max-width: 760px)').matches ? '-1k' : '';
+      if (typeof DecompressionStream === 'function') {
+        const reflection = document.createElement('link');
+        reflection.rel = 'preload'; reflection.as = 'fetch'; reflection.crossOrigin = 'anonymous';
+        reflection.href = `apple-media/generated/office-reflections-${suffix ? 'compact' : 'wide'}.bin.gz?v=1`;
+        document.head.append(reflection);
+      }
       for (const kind of ['oak', 'oakFloor', 'fabric', 'plaster', 'stone']) {
         for (const channel of ['color', 'normal', 'roughness']) {
           const link = document.createElement('link');
           link.rel = 'preload'; link.as = 'image';
+          // Three's TextureLoader uses anonymous CORS even on the same origin.
+          // Matching the mode lets it reuse this request instead of downloading twice.
+          link.crossOrigin = 'anonymous';
+          link.fetchPriority = 'low';
           link.href = `apple-media/materials/${kind}-${channel}${channel === 'color' ? suffix : ''}.webp?v=startup-1`;
           document.head.append(link);
         }
@@ -209,7 +219,7 @@
   </script>
 <script defer="" src="case-gallery.js?v=exhibits-30"></script>
 <script defer="" src="studio-entry.js?v=startup-2"></script>
-<script data-studio-main="" src="studio.js?v=route-hide-4" type="module"></script>
+<script data-studio-main="" src="studio.js?v=fast-start-1" type="module"></script>
 
 <link href="../favicon.svg" rel="icon" type="image/svg+xml"/><link href="portfolio.css?v=mobile-7" rel="stylesheet"/></head>
 <body>
