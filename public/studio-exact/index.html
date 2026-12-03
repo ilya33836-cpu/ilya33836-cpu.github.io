@@ -171,12 +171,13 @@
       background-position: right center;
       background-repeat: no-repeat;
     }
+    html.studio-booting body :is(.intro-fallback, .scene-poster) { background-image: none; }
     @media (max-width: 760px) {
       body :is(.intro-fallback, .scene-poster) { background-position: center 58%; }
     }
   </style>
 <script async="" src="case-gallery.js?v=exhibits-30"></script>
-<script data-studio-main="" src="studio.js?v=studio-retry-1" type="module"></script>
+<script data-studio-main="" src="studio.js?v=studio-retry-2" type="module"></script>
 
 <link href="../favicon.svg" rel="icon" type="image/svg+xml"/><link data-studio-style="" href="portfolio.css?v=mobile-7" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/></head>
 <body>
@@ -222,7 +223,7 @@
 <picture class="scene-poster">
 <source media="(max-width: 760px)" srcset="apple-media/studio-palette-mobile.webp?v=studio-palette-49"/>
 <source media="(max-aspect-ratio: 3/2)" srcset="apple-media/studio-palette-tablet.webp?v=studio-palette-49"/>
-<img alt="" decoding="async" fetchpriority="high" src="apple-media/studio-palette-wide.webp?v=studio-palette-49"/>
+<img alt="" decoding="async" loading="lazy" fetchpriority="low" src="apple-media/studio-palette-wide.webp?v=studio-palette-49"/>
 </picture>
 <div class="scene-vignette"></div>
 </div>
@@ -240,7 +241,7 @@
 <picture class="fallback-screen intro-fallback">
 <source media="(max-width: 760px)" srcset="apple-media/studio-palette-mobile.webp?v=studio-palette-49"/>
 <source media="(max-aspect-ratio: 3/2)" srcset="apple-media/studio-palette-tablet.webp?v=studio-palette-49"/>
-<img alt="Ноутбуки и телефоны с примерами интерфейсов на овальном столе" decoding="async" fetchpriority="high" src="apple-media/studio-palette-wide.webp?v=studio-palette-49"/>
+<img alt="Ноутбуки и телефоны с примерами интерфейсов на овальном столе" decoding="async" loading="lazy" fetchpriority="low" src="apple-media/studio-palette-wide.webp?v=studio-palette-49"/>
 </picture>
 </section>
 <section aria-labelledby="builder-title" class="chapter chapter-project" data-aspect="1.7777777777777777" data-chapter="builder" data-device="laptop" data-poster="portfolio-builder.webp" data-short-name="AUTOHUB" id="chapter-builder">
