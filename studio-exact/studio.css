@@ -223,6 +223,7 @@ body.scene-ready.is-project .scene-vignette {
 .scene-poster { transition: opacity .32s var(--ease-out); }
 .scene-poster img, .intro-fallback img { width: 100%; height: 100%; object-fit: cover; object-position: right center; }
 .scene-ready .scene-poster { opacity: 0; }
+.scene-ready.scene-starting .scene-poster { opacity: 1; }
 .scene-vignette { z-index: 2; }
 /* Translucent controls must not create rectangular backdrop-filter bands over
    the moving canvas. Keep their existing shape and use a quiet alpha surface. */

@@ -2,10 +2,10 @@ import { clipPhoneDisplay, createDeviceHardware } from './studio-device-hardware
 import { createCourtyard } from './studio-courtyard.js?v=courtyard-43';
 import { createWindowOptics } from './studio-window-optics.js?v=courtyard-43';
 import { addStudioDepth, cullDarkLightContributions, indexExtrudedPanel, sortStudioOpaque } from './studio-rendering.js?v=studio-fps-46';
-import { bakeFloorDaylight, bakeSurfaceOcclusion } from './studio-surface-occlusion.js?v=interior-audit-38';
+import { bakeFloorDaylight, bakeSurfaceOcclusion } from './studio-surface-occlusion.js?v=startup-1';
 import { createDeskProps } from './studio-desk-props.js?v=interior-audit-39';
 import { addOfficeDaylight, addWindowFill, captureOfficeReflections } from './studio-lighting.js?v=exhibits-35';
-import { createOfficeSurfaces } from './studio-room-materials.js?v=mobile-assets-1';
+import { createOfficeSurfaces } from './studio-room-materials.js?v=startup-1';
 import {
   advanceStudioProgress, createStudioRoute, cursorLookAngles, sampleStudioRoute, studioCameraFov, DESK_ROUTE_END,
   GALLERY_ENTRY, GALLERY_OVERVIEW, GALLERY_STANDS, GALLERY_STAND_SIZE, GALLERY_TEXT_START, GALLERY_WALL, STUDIO_ARCH,
@@ -379,7 +379,7 @@ function showStatic() {
   viewToggle.querySelector('.view-toggle-label').textContent = 'Включить 3D';
 }
 
-if (entryBoot?.active) entryBoot.onFallback = () => {
+if (entryBoot?.active || entryBoot?.mode === 'preview') entryBoot.onFallback = () => {
   showStatic();
   jumpTo(chapterFromHash(location.hash) || 'overview', 'instant');
   entryBoot.finish('fallback');
@@ -393,6 +393,9 @@ async function showScene() {
   starting = (async () => {
     try {
       body.classList.add('is-loading','scene-starting');
+      viewToggle.hidden = false;
+      viewToggle.setAttribute('aria-pressed', 'false');
+      viewToggle.querySelector('.view-toggle-label').textContent = 'Без движения';
       updateJourney();
       const creation = engine ? Promise.resolve(engine) : engineCreation ||= createStudio().then(created => {
         engine = created;
@@ -437,11 +440,13 @@ async function showScene() {
         if (!rendered) return;
       }
       entryBoot?.finish('scene');
+      performance.mark('studio-scene-ready');
       if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
       requestAnimationFrame(()=>requestAnimationFrame(()=>body.classList.remove('scene-starting')));
     } catch (error) {
       console.info('Studio: switching to the accessible project view.', error.message);
       showStatic();
+      if (!entryBoot?.active) entryBoot?.finish('fallback');
       const fallbackChapter = pendingJump || chapterFromHash(location.hash) || 'overview';
       jumpTo(fallbackChapter, 'instant');
       await Promise.race([revealInitialContent('fallback', chapters.find(chapter => chapter.dataset.chapter === fallbackChapter),
@@ -603,7 +608,7 @@ async function revealInitialContent(mode, target, align) {
       }
     }));
   }
-  await Promise.allSettled(assets);
+  await Promise.race([Promise.allSettled(assets), new Promise(resolve => setTimeout(resolve, 1400))]);
   if (!entryBoot.active) return;
   entryBoot.advance(93);
   align?.();
@@ -612,12 +617,13 @@ async function revealInitialContent(mode, target, align) {
 startJourney();
 
 async function createStudio() {
+  const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
   const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { buildStudioRoom }, { batchStaticMeshes }] = await Promise.all([
     import('./studio-vendor/three.module.min.js'),
     import('./studio-vendor/RoundedBoxGeometry.js?v=indexed-1'),
     import('./studio-vendor/RoomEnvironment.js'),
-    import('./studio-room.js?v=mobile-assets-1'),
-    import('./studio-batching.js?v=hardware-25'),
+    import('./studio-room.js?v=startup-1'),
+    import('./studio-batching.js?v=startup-1'),
   ]);
   entryBoot?.advance(42);
   const canvas = document.querySelector('#studio-canvas');
@@ -639,6 +645,7 @@ async function createStudio() {
   const officeSurfaces = createOfficeSurfaces(THREE, textureCanvas, renderer.capabilities.getMaxAnisotropy());
   await officeSurfaces.ready;
   entryBoot?.advance(45);
+  await yieldToPage();
   const materials = {
     porcelain: new THREE.MeshPhysicalMaterial({color:0xfcfdff, roughness:.39, metalness:0, clearcoat:.18, clearcoatRoughness:.35}),
     white: new THREE.MeshStandardMaterial({color:0xf7f9fc, roughness:.42}),
@@ -802,6 +809,7 @@ async function createStudio() {
     maxAnisotropy: renderer.capabilities.getMaxAnisotropy(), officeSurfaces, batchStaticMeshes,
     contactTexture: contactTextureFor(CONTACT_SURFACE), teamTexture, reelIndices,
   });
+  await yieldToPage();
   const reelStations = reelIndices.map(index => {
     const { reel, reelPoster, case: id } = corridorSigns[index].dataset;
     return { screen: reelScreens.get(index), videoFile: reel, reelPoster, stop: wallStops[id] };
@@ -1045,6 +1053,7 @@ async function createStudio() {
   }
 
   const { cup, mat, hub, waterSet } = createDeskProps({ THREE, table, mesh, box, textureCanvas, surfaces: officeSurfaces });
+  await yieldToPage();
   const footprint = (object, localZ, halfWidth, halfDepth, softness, strength, round = 0, ellipse = false) => {
     const { x, z } = object.localToWorld(new THREE.Vector3(0, 0, localZ));
     return { x, z, halfWidth, halfDepth, softness, strength, round, ellipse, yaw: object.rotation.y };
@@ -1072,6 +1081,7 @@ async function createStudio() {
   const emptyFloorOcclusion = bakeSurfaceOcclusion(THREE, studioFloor.mesh, studioFloor.bounds, studioFloor.blockers, phoneSized ? 320 : 640, 1.42);
   studioFloor.mesh.material.aoMap = floorOcclusion;
   bakeFloorDaylight(THREE, studioFloor.mesh, studioFloor.bounds, studioFloor.windowOpening, 96);
+  await yieldToPage();
 
   batchStaticMeshes(THREE, table, { exclude: node => screens.includes(node), preservePicking: true });
   scene.updateMatrixWorld(true);
@@ -1723,6 +1733,7 @@ async function createStudio() {
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();showStatic();});
   resize();
   applyCamera(0);
+  await yieldToPage();
   // Compile the scene once. The first actual draw uses the requested camera.
   cancelStartupMedia = suspend;
   prepareVideo(pendingJump ? chapterStops[pendingJump] ?? 0 : 0);

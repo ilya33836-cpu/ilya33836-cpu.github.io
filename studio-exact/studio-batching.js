@@ -97,11 +97,36 @@ export function batchStaticMeshes(THREE, root, { exclude = () => false, preserve
       const source = mesh.geometry;
       const normalMatrix = new THREE.Matrix3().getNormalMatrix(matrix);
       for (const [name, attribute] of Object.entries(source.attributes)) {
-        let transformed = attribute;
-        if (name === 'position') transformed = attribute.clone().applyMatrix4(matrix);
-        else if (name === 'normal') transformed = attribute.clone().applyNormalMatrix(normalMatrix);
-        else if (name === 'tangent') transformed = attribute.clone().transformDirection(matrix);
-        geometry.attributes[name].array.set(transformed.array, vertexOffset * attribute.itemSize);
+        const target = geometry.attributes[name].array;
+        const offset = vertexOffset * attribute.itemSize;
+        if (!['position', 'normal', 'tangent'].includes(name)) {
+          target.set(attribute.array, offset);
+          continue;
+        }
+        // Write directly to the final buffer. Cloning and transforming every
+        // attribute allocated a second copy of the entire room at startup.
+        const e = name === 'normal' ? normalMatrix.elements : matrix.elements;
+        const source = attribute.array;
+        for (let i = 0; i < source.length; i += attribute.itemSize) {
+          const x = source[i], y = source[i + 1], z = source[i + 2];
+          let tx, ty, tz, scale;
+          if (name === 'position') {
+            tx = e[0] * x + e[4] * y + e[8] * z + e[12];
+            ty = e[1] * x + e[5] * y + e[9] * z + e[13];
+            tz = e[2] * x + e[6] * y + e[10] * z + e[14];
+            scale = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+          } else {
+            const stride = name === 'normal' ? 3 : 4;
+            tx = e[0] * x + e[stride] * y + e[stride * 2] * z;
+            ty = e[1] * x + e[stride + 1] * y + e[stride * 2 + 1] * z;
+            tz = e[2] * x + e[stride + 2] * y + e[stride * 2 + 2] * z;
+            scale = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1);
+          }
+          target[offset + i] = tx * scale;
+          target[offset + i + 1] = ty * scale;
+          target[offset + i + 2] = tz * scale;
+          if (attribute.itemSize === 4) target[offset + i + 3] = source[i + 3];
+        }
       }
       const sourceIndex = source.index?.array;
       const count = source.index?.count ?? source.attributes.position.count;
