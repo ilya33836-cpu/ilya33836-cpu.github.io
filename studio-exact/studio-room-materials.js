@@ -1,5 +1,23 @@
 import { officePixels } from './studio-material-pixels.js?v=startup-1';
 
+function loadStartupTexture(loader, url) {
+  return new Promise((resolve, reject) => {
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
+      reject(new Error(`Texture download timed out: ${url.pathname}`));
+    }, 5500);
+    loader.loadAsync(url.href).then(map => {
+      clearTimeout(timer);
+      if (expired) map.dispose();
+      else resolve(map);
+    }, error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
+
 // Material detail belongs to the physical office; product screens keep their original pixels.
 export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { loadScans = typeof document !== 'undefined' } = {}) {
   const pixelCache = new Map();
@@ -32,8 +50,8 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       channels: Object.keys(sizes).filter(channel => sizes[channel] === size) }));
   });
   const maps = Object.fromEntries(kinds.map(kind => [kind, {}]));
-  function generate() {
-    return plan.map(job => ({ ...job, pixels: officePixels(job.kind, job.size, job.channels) }));
+  function generate(jobs = plan) {
+    return jobs.map(job => ({ ...job, pixels: officePixels(job.kind, job.size, job.channels) }));
   }
   function install(results) {
     for (const { kind, size, pixels } of results) {
@@ -45,42 +63,44 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
   }
   // Noise generation is independent of WebGL. Keep it off the UI thread and
   // overlap it with scan downloads; all original sizes and pixels are retained.
-  function generateInBackground() {
+  function generateInBackground(jobs) {
     return new Promise((resolve, reject) => {
       let worker;
       try { worker = new Worker(new URL('./studio-material-worker.js?v=startup-1', import.meta.url), { type: 'module' }); }
       catch (error) { reject(error); return; }
-      const timer = setTimeout(() => { worker.terminate(); reject(new Error('Material worker timeout')); }, 15000);
+      const timer = setTimeout(() => { worker.terminate(); reject(new Error('Material worker timeout')); }, 1800);
       const settle = (callback, value) => { clearTimeout(timer); worker.terminate(); callback(value); };
       worker.onmessage = event => settle(resolve, event.data);
       worker.onerror = event => { event.preventDefault(); settle(reject, new Error(event.message)); };
       worker.onmessageerror = () => settle(reject, new Error('Invalid material data'));
-      worker.postMessage(plan);
+      worker.postMessage(jobs);
     });
   }
   let proceduralReady;
   if (loadScans) {
-    proceduralReady = Promise.allSettled(plan.map(async ({ kind, size, channels }) => {
+    const loader = new THREE.TextureLoader();
+    proceduralReady = Promise.all(plan.map(async ({ kind, size, channels }) => {
       if (scannedKinds.includes(kind)) {
         install([{ kind, size, pixels: officePixels(kind, size, channels) }]);
         return;
       }
-      await Promise.all(channels.map(async channel => {
+      const results = await Promise.allSettled(channels.map(async channel => {
         const file = new URL(`./apple-media/generated/${kind}-${channel}.png?v=1`, import.meta.url);
-        const map = await new THREE.TextureLoader().loadAsync(file.href);
+        const map = await loadStartupTexture(loader, file);
         map.name = `Office ${kind} ${channel}`;
         map.colorSpace = channel === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
         map.wrapS = map.wrapT = THREE.RepeatWrapping;
         map.anisotropy = Math.min(12, maxAnisotropy);
         maps[kind][channel] = map;
       }));
-    })).then(results => {
-      const failed = results.find(result => result.status === 'rejected');
-      if (failed) throw failed.reason;
-    }).catch(async () => {
-      // An unavailable baked asset still gets the original procedural pixels.
-      const results = typeof Worker !== 'undefined' ? await generateInBackground().catch(generate) : generate();
-      for (const surface of Object.values(maps)) for (const map of Object.values(surface)) map.dispose();
+      const missing = channels.filter((_, index) => results[index].status === 'rejected');
+      if (missing.length) return { kind, size, channels: missing };
+    })).then(async jobs => {
+      const missing = jobs.filter(Boolean);
+      if (!missing.length) return;
+      // Only missing maps are rebuilt. Each uses the same dimensions and pixels.
+      const results = typeof Worker === 'undefined' ? generate(missing) :
+        await generateInBackground(missing).catch(() => generate(missing));
       install(results);
     });
   } else {
@@ -103,12 +123,18 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
   const ready = loadScans ? Promise.all(scannedKinds.map(async kind => {
     const loader = new THREE.TextureLoader();
     try {
-      const entries = await Promise.all(['color','normal','roughness'].map(async channel => {
+      const results = await Promise.allSettled(['color','normal','roughness'].map(async channel => {
         const suffix = channel === 'color' && compactScans ? '-1k' : '';
         const file = new URL(`./apple-media/materials/${kind}-${channel}${suffix}.webp`,import.meta.url);
         file.search = '?v=startup-1';
-        return [channel,configureScan(await loader.loadAsync(file.href),kind,channel)];
+        return [channel,configureScan(await loadStartupTexture(loader, file),kind,channel)];
       }));
+      const entries = results.filter(result => result.status === 'fulfilled').map(result => result.value);
+      const failed = results.find(result => result.status === 'rejected');
+      if (failed) {
+        entries.forEach(([, map]) => map.dispose());
+        throw failed.reason;
+      }
       const scanned = Object.fromEntries(entries);
       await proceduralReady;
       maps[kind].color.dispose();maps[kind].roughness.dispose();

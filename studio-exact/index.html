@@ -48,12 +48,15 @@
       history.scrollRestoration = 'manual';
       let stylesReady;
       let progress = 0;
-      let watchdog;
+      let stalled, deadline, skipTimer;
       function watchForStall() {
-        if (watchdog) return;
-        watchdog = setTimeout(() => {
-          root.classList.add('studio-load-wait');
-        }, 8000);
+        clearTimeout(stalled);
+        stalled = setTimeout(() => boot.fallback('stage-timeout'), 10000);
+      }
+      function revealFallback() {
+        if (!boot.active) return;
+        document.body?.classList.add('is-static');
+        boot.finish('fallback');
       }
       const boot = window.studioBoot = {
         active: true,
@@ -87,7 +90,9 @@
           if (mode !== 'fallback') boot.advance(100);
           boot.active = false;
           boot.mode = mode;
-          clearTimeout(watchdog);
+          clearTimeout(stalled);
+          clearTimeout(deadline);
+          clearTimeout(skipTimer);
           root.dataset.studioBoot = mode;
           root.classList.remove('studio-booting', 'studio-load-wait');
           history.scrollRestoration = restoration;
@@ -95,16 +100,20 @@
           document.getElementById('studio-entry')?.setAttribute('aria-hidden', 'true');
         },
         fallback(reason) {
-          if (!boot.active) return;
+          if (!boot.active || boot.reason) return;
           boot.reason = reason;
-          if (reason === 'module-error') watchForStall();
-          if (boot.onFallback) boot.onFallback();
-          else boot.finish('fallback');
+          if (!boot.onFallback) return revealFallback();
+          // A fallback may itself be waiting for styles or a poster.
+          const guard = setTimeout(revealFallback, 1200);
+          Promise.resolve().then(() => boot.onFallback()).finally(() => {
+            clearTimeout(guard);
+            revealFallback();
+          }).catch(() => {});
         },
       };
-      // Slow devices keep preparing 3D; switching views requires an explicit
-      // choice or an actual scene error, never a timer during a healthy load.
       watchForStall();
+      deadline = setTimeout(() => boot.fallback('startup-timeout'), 18000);
+      skipTimer = setTimeout(() => root.classList.add('studio-load-wait'), 6500);
       addEventListener('error', event => {
         if (event.target?.matches?.('script[data-studio-main]')) boot.fallback('module-error');
       }, true);
@@ -143,12 +152,12 @@
 <meta content="Сайты, CRM, Telegram-боты и AI-агенты. Восемь проектов в интерактивной 3D-студии. Разработка под ключ." property="og:description"/>
 <meta content="../projects/autohub-home.webp" property="og:image"/>
 <link as="font" crossorigin="" href="apple-media/geologica-cyr.woff2?v=fonts-1" rel="preload" type="font/woff2"/>
-<link data-studio-style="" href="apple-fonts.css?v=fonts-1" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="apple.css?v=frame-index-2" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="apple-services.css?v=case-send-3" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="studio.css?v=route-hide-4" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="studio-contact-key.css?v=plane-center-1" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
-<link data-studio-style="" href="studio-cases.css?v=exhibits-36" onerror="this.dataset.loaded='error'" onload="this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="apple-fonts.css?v=fonts-1" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="apple.css?v=frame-index-2" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="apple-services.css?v=case-send-3" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="studio.css?v=route-hide-4" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="studio-contact-key.css?v=plane-center-1" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
+<link data-studio-style="" href="studio-cases.css?v=exhibits-36" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/>
 <noscript>
 <link href="apple-fonts.css?v=fonts-1" rel="stylesheet"/>
 <link href="apple.css?v=frame-index-2" rel="stylesheet"/>
@@ -156,6 +165,7 @@
 <link href="studio.css?v=route-hide-4" rel="stylesheet"/>
 <link href="studio-contact-key.css?v=plane-center-1" rel="stylesheet"/>
 <link href="studio-cases.css?v=exhibits-36" rel="stylesheet"/>
+<link href="portfolio.css?v=mobile-7" rel="stylesheet"/>
 </noscript>
 <style id="studio-first-frame">
     /* A small copy of each desk poster paints with the HTML while the full cover loads. */
@@ -186,7 +196,7 @@
     if (!location.hash.startsWith('#case-') && !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData) {
       const modules = ['studio-vendor/three.core.min.js', 'studio-vendor/three.module.min.js',
         'studio-vendor/RoundedBoxGeometry.js?v=indexed-1', 'studio-vendor/RoomEnvironment.js',
-        'studio-room.js?v=fast-start-1', 'studio-batching.js?v=fast-start-1'];
+        'studio-room.js?v=boot-guard-1', 'studio-batching.js?v=fast-start-1'];
       const suffix = matchMedia('(max-width: 760px)').matches ? '-1k' : '';
       if (typeof DecompressionStream === 'function') {
         const reflection = document.createElement('link');
@@ -217,11 +227,11 @@
       }
     }
   </script>
-<script defer="" src="case-gallery.js?v=exhibits-30"></script>
-<script defer="" src="studio-entry.js?v=startup-2"></script>
-<script data-studio-main="" src="studio.js?v=fast-start-1" type="module"></script>
+<script async="" src="case-gallery.js?v=exhibits-30"></script>
+<script async="" src="studio-entry.js?v=boot-guard-1"></script>
+<script data-studio-main="" src="studio.js?v=boot-guard-1" type="module"></script>
 
-<link href="../favicon.svg" rel="icon" type="image/svg+xml"/><link href="portfolio.css?v=mobile-7" rel="stylesheet"/></head>
+<link href="../favicon.svg" rel="icon" type="image/svg+xml"/><link data-studio-style="" href="portfolio.css?v=mobile-7" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/></head>
 <body>
 <div class="studio-entry">
 <div aria-label="Загружается студия" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" class="entry-progress" id="studio-entry" role="progressbar">
