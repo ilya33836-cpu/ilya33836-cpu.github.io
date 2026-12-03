@@ -201,6 +201,7 @@ function scrollProgress(scenePosition) {
 }
 
 function highlightHeader(jump) {
+  body.classList.toggle('route-hidden-by-header', ['offer-web', 'wall-video', 'wall-team', 'contact'].includes(jump));
   const current = headerLinks.get(jump);
   if (current === activeHeader) return;
   activeHeader?.removeAttribute('aria-current');
@@ -467,6 +468,7 @@ document.querySelectorAll('[data-jump]').forEach(control => {
     const mobileMenu = control.closest('.mobile-nav');
     if (mobileMenu) mobileMenu.open = false;
     if (control.dataset.jump === 'wall-team') {
+      highlightHeader('wall-team');
       void caseViewer.open('wall-team', control);
       return;
     }

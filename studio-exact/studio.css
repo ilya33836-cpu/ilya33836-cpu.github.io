@@ -225,6 +225,9 @@ body.scene-ready.is-project .scene-vignette {
 .scene-ready .scene-poster { opacity: 0; }
 .scene-ready.scene-starting .scene-poster { opacity: 1; }
 .studio-booting .scene-ready .scene-poster { opacity: 0; transition: none; }
+body.is-static.route-hidden-by-header .chapter-nav { visibility: hidden; pointer-events: none; }
+body.is-static .chapter-nav [data-jump="overview"],
+body.is-static .chapter-nav [data-jump="contact"] { display: none; }
 .scene-vignette { z-index: 2; }
 /* Translucent controls must not create rectangular backdrop-filter bands over
    the moving canvas. Keep their existing shape and use a quiet alpha surface. */
@@ -747,6 +750,13 @@ body:not(.scene-ready):not([data-single-stand]) .basic-route {
 }
 .chapter-nav .route-stops button:is(:hover, :active) { background: var(--studio-controls-hover); }
 .chapter-nav .route-stops button:focus-visible { outline-color: var(--studio-controls-accent); }
+body.is-static .chapter-nav { width: min(980px, calc(100% - 24px)); }
+body.is-static .chapter-nav .route-stops button {
+  min-height: 52px;
+  padding: 9px 14px 10px;
+  gap: 8px;
+  font-size: 12px;
+}
 
 body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle {
   right: 20px;
