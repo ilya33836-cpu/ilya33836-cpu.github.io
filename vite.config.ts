@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { prerenderHome } from './scripts/prerender-home'
 
 export default defineConfig({
   base: './',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), prerenderHome()],
   build: {
     // Современный синтаксис: меньше трансформаций и меньше итоговый код.
     target: 'es2022',

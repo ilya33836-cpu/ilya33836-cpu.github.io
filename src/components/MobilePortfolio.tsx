@@ -26,7 +26,7 @@ const navigation = [
 const landingIds = new Set(['dentaline', 'north-barber', 'autotech-service', 'forma-home'])
 const lumiProject = projects.find(project => project.id === 'ai-receptionist')
 
-export function MobilePortfolio() {
+export function MobilePortfolio({ staticOnly = false }: { staticOnly?: boolean }) {
   const [filter, setFilter] = useState('Все')
   const [active, setActive] = useState('')
   const [opened, setOpened] = useState<Project | 'studio' | null>(null)
@@ -94,32 +94,36 @@ export function MobilePortfolio() {
     <main>
       <section id="mobile-home" className="m-hero">
         <div className="m-intro"><p className="m-kicker">Сайты · CRM · AI</p><h1>Веб-сервисы<br/>для бизнеса</h1><p className="m-lead">От первого экрана до работающего продукта. Проектирую, разрабатываю и подключаю интеграции.</p>
-          <button className="m-primary" onClick={() => jump('projects')}>Посмотреть проекты <ArrowUpRight size={20} /></button>
+          <a className="m-primary" href="#mobile-projects" onClick={event => { event.preventDefault(); jump('projects') }}>Посмотреть проекты <ArrowUpRight size={20} /></a>
         </div>
         <div className="m-studio-preview">
-          <img src={`${assets}apple-media/studio-palette-mobile.webp`} alt="Проекты на ноутбуках и телефонах в 3D-студии" fetchPriority="high" width="900" height="1200" />
-          <button onClick={openStudio} className="m-studio-button"><Box size={20} /><span>Зайти в 3D-студию<small>Интерактивная прогулка по проектам</small></span><ArrowUpRight size={20} /></button>
+          <img src={`${assets}apple-media/studio-palette-mobile.webp`} alt="Проекты на ноутбуках и телефонах в 3D-студии" loading={staticOnly ? 'lazy' : undefined} fetchPriority={staticOnly ? undefined : 'high'} width="900" height="1200" />
+          {!staticOnly && <button onClick={openStudio} className="m-studio-button"><Box size={20} /><span>Зайти в 3D-студию<small>Интерактивная прогулка по проектам</small></span><ArrowUpRight size={20} /></button>}
         </div>
       </section>
       <section id="mobile-projects" className="m-section">
         <div className="m-section-heading"><h2>Проекты</h2><span>{projects.length} примеров</span></div>
         <p className="m-section-intro">Посмотрите, как может работать ваш будущий сайт или сервис.</p>
-        <div className="m-filters" aria-label="Фильтр проектов">{['Все', 'Сайты', 'AI и сервисы'].map(label => <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div>
-        <div className="m-projects">{shown.map(project => <button className="m-project" key={project.id} onClick={() => setOpened(project)} aria-haspopup="dialog">
+        {!staticOnly && <div className="m-filters" aria-label="Фильтр проектов">{['Все', 'Сайты', 'AI и сервисы'].map(label => <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div>}
+        <div className="m-projects">{shown.map(project => <a className="m-project" key={project.id} href={project.url} aria-haspopup={staticOnly ? undefined : 'dialog'} onClick={event => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          setOpened(project)
+        }}>
           <div className="m-project-image"><img src={project.image} alt={`Интерфейс ${project.title}`} loading="lazy" decoding="async" onError={event => { if (project.fallbackImage && event.currentTarget.src !== new URL(project.fallbackImage, location.href).href) event.currentTarget.src = project.fallbackImage }} /></div>
           <div className="m-project-copy"><div><h3>{project.title}</h3><p>{project.features.slice(0, 2).join(' · ')}</p></div><span className="m-round-arrow"><ArrowUpRight size={20} /></span></div>
-        </button>)}</div>
+        </a>)}</div>
       </section>
       <section id="mobile-services" className="m-section m-services">
         <h2>Услуги и цены</h2><p className="m-section-intro">Выберите задачу — расскажу, что потребуется для запуска.</p>
-        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p>{(serviceProjects[name] || []).map(id => { const project = projects.find(item => item.id === id); return project && <button key={id} className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(project)}>Посмотреть проект {project.title} <ArrowUpRight size={18}/></button> })}{name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
+        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p>{!staticOnly && (serviceProjects[name] || []).map(id => { const project = projects.find(item => item.id === id); return project && <button key={id} className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(project)}>Посмотреть проект {project.title} <ArrowUpRight size={18}/></button> })}{!staticOnly && name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
         <p className="m-price-note">Итоговая стоимость зависит от объёма работ и интеграций. Уточню её после обсуждения задачи.</p>
       </section>
       <section id="mobile-about" className="m-section m-about"><p className="m-kicker">Обо мне</p><h2>Илья —<br/>веб-разработчик</h2><p>Разрабатываю сайты, Web App, CRM, SaaS, AI-агентов и Telegram-ботов под ключ. Помогаю превратить задачу бизнеса в работающий цифровой продукт.</p><div className="m-stack">{['React', 'TypeScript', 'Python', 'FastAPI', 'PostgreSQL', 'AI'].map(item => <span key={item}>{item}</span>)}</div></section>
       <section id="mobile-contact" className="m-section m-contact"><p className="m-kicker">Связаться</p><h2>Расскажите<br/>о вашей задаче</h2><p>Пришлите описание или пример. Обсудим решение, сроки и стоимость.</p><a className="m-primary" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Написать в Telegram <Send size={20}/></a><span className="m-contact-handle">{contact.telegramLabel}</span></section>
-      <footer className="m-footer">Илья / Web Developer <button onClick={() => jump('home')}>Наверх ↑</button></footer>
+      <footer className="m-footer">Илья / Web Developer <a href="#mobile-home" onClick={event => { event.preventDefault(); jump('home') }}>Наверх ↑</a></footer>
     </main>
-    <nav className="m-bottom-nav" aria-label="Разделы портфолио">{navigation.map(({ id, label, Icon }) => <button key={id} onClick={() => jump(id)} aria-current={active === id ? 'location' : undefined}><Icon size={21}/><span>{label}</span></button>)}</nav>
+    <nav className="m-bottom-nav" aria-label="Разделы портфолио">{navigation.map(({ id, label, Icon }) => <a key={id} href={`#mobile-${id}`} onClick={event => { event.preventDefault(); jump(id) }} aria-current={active === id ? 'location' : undefined}><Icon size={21}/><span>{label}</span></a>)}</nav>
     <dialog ref={dialog} className={`m-dialog ${opened === 'studio' ? 'm-dialog-studio' : ''}`} onCancel={() => setOpened(null)} aria-label={opened === 'studio' ? '3D-студия' : opened?.title || 'Проект'}>
       <div className="m-dialog-bar"><button autoFocus onClick={() => setOpened(null)}><ArrowLeft size={20}/> К портфолио</button><span>{opened === 'studio' ? '3D-студия' : 'Пример проекта'}</span></div>
       {opened === 'studio' ? <div className="m-studio-frame">{!studioLoaded && <p className="m-frame-loading" role="status">Открываем студию…</p>}<iframe title="Интерактивная 3D-студия" src={`${assets}index.html?panels=2&v=route-hide-4#studio`} onLoad={() => setStudioLoaded(true)}/></div> : opened && <article className="m-project-detail">
