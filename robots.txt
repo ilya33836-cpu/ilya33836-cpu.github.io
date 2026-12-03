@@ -10,5 +10,3 @@ Disallow: /deploy/
 Disallow: /*.zip$
 
 Sitemap: https://ilya33836-cpu.github.io/sitemap.xml
-
-Host: https://ilya33836-cpu.github.io/
