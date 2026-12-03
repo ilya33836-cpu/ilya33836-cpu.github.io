@@ -19,6 +19,7 @@ export function batchStaticMeshes(THREE, root, { exclude = () => false, preserve
   const groups = new Map();
   const geometryBytes = geometry => Object.values(geometry.attributes).reduce((bytes, attribute) => bytes + attribute.array.byteLength, geometry.index?.array.byteLength ?? 0);
   const sourceGeometries = new Set();
+  const schemas = new Map();
 
   function schema(geometry) {
     if (!geometry?.isBufferGeometry || geometry.isInstancedBufferGeometry
@@ -64,7 +65,8 @@ export function batchStaticMeshes(THREE, root, { exclude = () => false, preserve
         && [THREE.NormalBlending, THREE.NoBlending].includes(material.blending)
         && material.onBeforeRender === THREE.Material.prototype.onBeforeRender
         && batchSafeShader) {
-        const geometrySchema = schema(node.geometry);
+        if (!schemas.has(node.geometry)) schemas.set(node.geometry, schema(node.geometry));
+        const geometrySchema = schemas.get(node.geometry);
         const matrix = new THREE.Matrix4().multiplyMatrices(inverseRoot, node.matrixWorld);
         const matrixDeterminant = matrix.determinant();
         if (geometrySchema && Number.isFinite(matrixDeterminant) && matrixDeterminant !== 0) {
@@ -105,27 +107,32 @@ export function batchStaticMeshes(THREE, root, { exclude = () => false, preserve
         }
         // Write directly to the final buffer. Cloning and transforming every
         // attribute allocated a second copy of the entire room at startup.
-        const e = name === 'normal' ? normalMatrix.elements : matrix.elements;
         const source = attribute.array;
-        for (let i = 0; i < source.length; i += attribute.itemSize) {
-          const x = source[i], y = source[i + 1], z = source[i + 2];
-          let tx, ty, tz, scale;
-          if (name === 'position') {
-            tx = e[0] * x + e[4] * y + e[8] * z + e[12];
-            ty = e[1] * x + e[5] * y + e[9] * z + e[13];
-            tz = e[2] * x + e[6] * y + e[10] * z + e[14];
-            scale = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
-          } else {
-            const stride = name === 'normal' ? 3 : 4;
-            tx = e[0] * x + e[stride] * y + e[stride * 2] * z;
-            ty = e[1] * x + e[stride + 1] * y + e[stride * 2 + 1] * z;
-            tz = e[2] * x + e[stride + 2] * y + e[stride * 2 + 2] * z;
-            scale = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1);
+        if (name === 'position') {
+          const [a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p] = matrix.elements;
+          for (let vertex = 0; vertex < source.length; vertex += 3) {
+            const x = source[vertex], y = source[vertex + 1], z = source[vertex + 2];
+            const w = 1 / (d * x + h * y + l * z + p);
+            target[offset + vertex] = (a * x + e * y + i * z + m) * w;
+            target[offset + vertex + 1] = (b * x + f * y + j * z + n) * w;
+            target[offset + vertex + 2] = (c * x + g * y + k * z + o) * w;
           }
-          target[offset + i] = tx * scale;
-          target[offset + i + 1] = ty * scale;
-          target[offset + i + 2] = tz * scale;
-          if (attribute.itemSize === 4) target[offset + i + 3] = source[i + 3];
+          continue;
+        }
+        const tangent = name === 'tangent';
+        const stride = tangent ? 4 : 3;
+        const elements = tangent ? matrix.elements : normalMatrix.elements;
+        const a = elements[0], b = elements[1], c = elements[2];
+        const d = elements[stride], e = elements[stride + 1], f = elements[stride + 2];
+        const g = elements[stride * 2], h = elements[stride * 2 + 1], i = elements[stride * 2 + 2];
+        for (let vertex = 0; vertex < source.length; vertex += stride) {
+          const x = source[vertex], y = source[vertex + 1], z = source[vertex + 2];
+          const tx = a * x + d * y + g * z, ty = b * x + e * y + h * z, tz = c * x + f * y + i * z;
+          const scale = 1 / (Math.sqrt(tx * tx + ty * ty + tz * tz) || 1);
+          target[offset + vertex] = tx * scale;
+          target[offset + vertex + 1] = ty * scale;
+          target[offset + vertex + 2] = tz * scale;
+          if (tangent) target[offset + vertex + 3] = source[vertex + 3];
         }
       }
       const sourceIndex = source.index?.array;

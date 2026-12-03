@@ -17,6 +17,7 @@ export function prerenderHome(): Plugin {
         configFile: false,
         appType: 'custom',
         esbuild: { jsx: 'automatic' },
+        optimizeDeps: { noDiscovery: true },
         server: { middlewareMode: true, hmr: false, watch: null },
       })
 

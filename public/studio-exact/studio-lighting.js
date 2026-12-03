@@ -115,3 +115,34 @@ export function addOfficeDaylight(THREE, scene, compact) {
     scene.add(sun, sun.target);
   }
 }
+// The atlas contains the original PMREM half-float texels, not a converted
+// image. Reuse it for the fixed room and render the probe live if it is absent.
+export async function loadOfficeReflection(THREE, compact) {
+  if (typeof DecompressionStream !== 'function') return null;
+  const width = compact ? 336 : 384, height = compact ? 256 : 512;
+  const variant = compact ? 'compact' : 'wide';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 2500);
+  try {
+    const url = new URL(`./apple-media/generated/office-reflections-${variant}.bin.gz?v=1`, import.meta.url);
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) return null;
+    const buffer = await response.arrayBuffer();
+    const byteLength = width * height * 8;
+    const data = buffer.byteLength === byteLength ? buffer : await new Response(
+      new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip')),
+    ).arrayBuffer();
+    if (data.byteLength !== byteLength) return null;
+    const texture = new THREE.DataTexture(new Uint16Array(data), width, height, THREE.RGBAFormat, THREE.HalfFloatType);
+    texture.name = 'Baked office reflection';
+    texture.mapping = THREE.CubeUVReflectionMapping;
+    texture.colorSpace = THREE.LinearSRGBColorSpace;
+    texture.minFilter = texture.magFilter = THREE.LinearFilter;
+    texture.needsUpdate = true;
+    return texture;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}

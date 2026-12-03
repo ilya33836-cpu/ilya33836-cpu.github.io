@@ -2,9 +2,9 @@ import { clipPhoneDisplay, createDeviceHardware } from './studio-device-hardware
 import { createCourtyard } from './studio-courtyard.js?v=courtyard-43';
 import { createWindowOptics } from './studio-window-optics.js?v=courtyard-43';
 import { addStudioDepth, cullDarkLightContributions, indexExtrudedPanel, sortStudioOpaque } from './studio-rendering.js?v=studio-fps-46';
-import { bakeFloorDaylight, bakeSurfaceOcclusion } from './studio-surface-occlusion.js?v=startup-1';
+import { bakeFloorDaylight, bakeFloorOcclusionPair, bakeSurfaceOcclusion } from './studio-surface-occlusion.js?v=fast-start-1';
 import { createDeskProps } from './studio-desk-props.js?v=interior-audit-39';
-import { addOfficeDaylight, addWindowFill, captureOfficeReflections } from './studio-lighting.js?v=exhibits-35';
+import { addOfficeDaylight, addWindowFill, captureOfficeReflections, loadOfficeReflection } from './studio-lighting.js?v=fast-start-1';
 import { createOfficeSurfaces } from './studio-room-materials.js?v=startup-2';
 import {
   advanceStudioProgress, createStudioRoute, cursorLookAngles, sampleStudioRoute, studioCameraFov, DESK_ROUTE_END,
@@ -625,8 +625,8 @@ async function createStudio() {
     import('./studio-vendor/three.module.min.js'),
     import('./studio-vendor/RoundedBoxGeometry.js?v=indexed-1'),
     import('./studio-vendor/RoomEnvironment.js'),
-    import('./studio-room.js?v=startup-2'),
-    import('./studio-batching.js?v=startup-1'),
+    import('./studio-room.js?v=fast-start-1'),
+    import('./studio-batching.js?v=fast-start-1'),
   ]);
   entryBoot?.advance(42);
   const canvas = document.querySelector('#studio-canvas');
@@ -646,8 +646,17 @@ async function createStudio() {
   // millimetre-scale layers distinct on distant plates and laptop panels.
   const camera = new THREE.PerspectiveCamera(deskFov, innerWidth / innerHeight, .18, 65);
   const officeSurfaces = createOfficeSurfaces(THREE, textureCanvas, renderer.capabilities.getMaxAnisotropy());
+  const reflection = loadOfficeReflection(THREE, innerWidth <= 760);
   await officeSurfaces.ready;
   entryBoot?.advance(45);
+  // Queue uploads of the room scans before building the geometry. The GPU
+  // can prepare mipmaps while the main thread builds the devices and room.
+  for (const kind of ['stone', 'plaster', 'oak', 'oakFloor', 'fabric']) {
+    const surface = officeSurfaces.maps[kind];
+    for (const map of [surface.color, surface.normal, surface.roughness]) {
+      if (map) renderer.initTexture(map);
+    }
+  }
   await yieldToPage();
   const materials = {
     porcelain: new THREE.MeshPhysicalMaterial({color:0xfcfdff, roughness:.39, metalness:0, clearcoat:.18, clearcoatRoughness:.35}),
@@ -1076,13 +1085,11 @@ async function createStudio() {
   bakeSurfaceOcclusion(THREE, tabletop,
     { minX: -tableHalfWidth, minZ: -tableRadius, width: 2 * tableHalfWidth, depth: 2 * tableRadius },
     deskBlockers, phoneSized ? 320 : 576);
-  const floorOcclusion = bakeSurfaceOcclusion(THREE, studioFloor.mesh, studioFloor.bounds, [
-    ...studioFloor.blockers,
+  const { withFurniture: floorOcclusion, withoutFurniture: emptyFloorOcclusion } = bakeFloorOcclusionPair(
+    THREE, studioFloor.mesh, studioFloor.bounds, studioFloor.blockers, [
     { x: .18, z: .22, halfWidth: tableHalfWidth * .87, halfDepth: tableRadius * .87, ellipse: true, softness: 1.52, strength: .29 },
     ...pedestalCenters.map(x => ({ x, z: 0, halfWidth: 1.17, halfDepth: 1.17, ellipse: true, softness: .24, strength: .71 })),
   ], phoneSized ? 320 : 640, 1.42);
-  const emptyFloorOcclusion = bakeSurfaceOcclusion(THREE, studioFloor.mesh, studioFloor.bounds, studioFloor.blockers, phoneSized ? 320 : 640, 1.42);
-  studioFloor.mesh.material.aoMap = floorOcclusion;
   bakeFloorDaylight(THREE, studioFloor.mesh, studioFloor.bounds, studioFloor.windowOpening, 96);
   await yieldToPage();
 
@@ -1737,14 +1744,14 @@ async function createStudio() {
   resize();
   applyCamera(0);
   await yieldToPage();
-  // Compile the scene once. The first actual draw uses the requested camera.
   cancelStartupMedia = suspend;
-  prepareVideo(pendingJump ? chapterStops[pendingJump] ?? 0 : 0);
   // One architectural probe supplies the real window shape and room colours.
   const courtyard=scene.getObjectByName('Courtyard backplate beyond window recess');
   try {
-    const officeReflection=captureOfficeReflections({THREE,renderer,scene,table,courtyard,size:innerWidth<=760?64:128});
-    scene.environment=officeReflection.texture;
+    const bakedReflection = await reflection;
+    scene.environment = bakedReflection ?? captureOfficeReflections({
+      THREE, renderer, scene, table, courtyard, size: innerWidth <= 760 ? 64 : 128,
+    }).texture;
     scene.environmentIntensity=1.25;
   } catch(error) {
     console.warn('Architectural reflection capture unavailable; using the studio environment.',error);
