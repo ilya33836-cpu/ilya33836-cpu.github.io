@@ -1,6 +1,6 @@
 import { galleryStandPosition, GALLERY_DEPTH, GALLERY_STAND_SIZE, GALLERY_STANDS, GALLERY_WALL, STUDIO_ARCH } from './studio-route.js?v=exhibits-6';
 import { CONTACT_SURFACE, PANEL_WIDTH, PANEL_HEIGHT, REEL_INSET, TEAM_SURFACE } from './studio-gallery.js?v=interior-audit-38';
-import { createRoomMaterials } from './studio-room-materials.js?v=startup-1';
+import { createRoomMaterials } from './studio-room-materials.js?v=startup-2';
 import { createStandHinge, standFoldAmount } from './studio-stand-hinges.js?v=studio-fps-44';
 import { buildOfficeFitout } from './studio-office-fitout.js?v=studio-fps-46';
 import { bakeGalleryFloorLights, bakeSurfaceOcclusion, bakeWallOcclusion } from './studio-surface-occlusion.js?v=startup-1';

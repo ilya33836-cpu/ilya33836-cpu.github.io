@@ -59,8 +59,30 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     });
   }
   let proceduralReady;
-  if (loadScans && typeof Worker !== 'undefined') {
-    proceduralReady = generateInBackground().catch(() => generate()).then(install);
+  if (loadScans) {
+    proceduralReady = Promise.allSettled(plan.map(async ({ kind, size, channels }) => {
+      if (scannedKinds.includes(kind)) {
+        install([{ kind, size, pixels: officePixels(kind, size, channels) }]);
+        return;
+      }
+      await Promise.all(channels.map(async channel => {
+        const file = new URL(`./apple-media/generated/${kind}-${channel}.png?v=1`, import.meta.url);
+        const map = await new THREE.TextureLoader().loadAsync(file.href);
+        map.name = `Office ${kind} ${channel}`;
+        map.colorSpace = channel === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.anisotropy = Math.min(12, maxAnisotropy);
+        maps[kind][channel] = map;
+      }));
+    })).then(results => {
+      const failed = results.find(result => result.status === 'rejected');
+      if (failed) throw failed.reason;
+    }).catch(async () => {
+      // An unavailable baked asset still gets the original procedural pixels.
+      const results = typeof Worker !== 'undefined' ? await generateInBackground().catch(generate) : generate();
+      for (const surface of Object.values(maps)) for (const map of Object.values(surface)) map.dispose();
+      install(results);
+    });
   } else {
     install(generate());
     proceduralReady = Promise.resolve();
@@ -84,7 +106,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       const entries = await Promise.all(['color','normal','roughness'].map(async channel => {
         const suffix = channel === 'color' && compactScans ? '-1k' : '';
         const file = new URL(`./apple-media/materials/${kind}-${channel}${suffix}.webp`,import.meta.url);
-        file.search = new URL(import.meta.url).search;
+        file.search = '?v=startup-1';
         return [channel,configureScan(await loader.loadAsync(file.href),kind,channel)];
       }));
       const scanned = Object.fromEntries(entries);
