@@ -5,7 +5,7 @@ import { addStudioDepth, cullDarkLightContributions, indexExtrudedPanel, sortStu
 import { bakeFloorDaylight, bakeSurfaceOcclusion } from './studio-surface-occlusion.js?v=startup-1';
 import { createDeskProps } from './studio-desk-props.js?v=interior-audit-39';
 import { addOfficeDaylight, addWindowFill, captureOfficeReflections } from './studio-lighting.js?v=exhibits-35';
-import { createOfficeSurfaces } from './studio-room-materials.js?v=startup-1';
+import { createOfficeSurfaces } from './studio-room-materials.js?v=startup-2';
 import {
   advanceStudioProgress, createStudioRoute, cursorLookAngles, sampleStudioRoute, studioCameraFov, DESK_ROUTE_END,
   GALLERY_ENTRY, GALLERY_OVERVIEW, GALLERY_STANDS, GALLERY_STAND_SIZE, GALLERY_TEXT_START, GALLERY_WALL, STUDIO_ARCH,
@@ -379,7 +379,7 @@ function showStatic() {
   viewToggle.querySelector('.view-toggle-label').textContent = 'Включить 3D';
 }
 
-if (entryBoot?.active || entryBoot?.mode === 'preview') entryBoot.onFallback = () => {
+if (entryBoot?.active) entryBoot.onFallback = () => {
   showStatic();
   jumpTo(chapterFromHash(location.hash) || 'overview', 'instant');
   entryBoot.finish('fallback');
@@ -439,6 +439,7 @@ async function showScene() {
         const rendered = await Promise.race([engine.firstFrame.then(() => true), cancelled]);
         if (!rendered) return;
       }
+      if (entryBoot?.active) body.classList.remove('scene-starting');
       entryBoot?.finish('scene');
       performance.mark('studio-scene-ready');
       if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
@@ -622,7 +623,7 @@ async function createStudio() {
     import('./studio-vendor/three.module.min.js'),
     import('./studio-vendor/RoundedBoxGeometry.js?v=indexed-1'),
     import('./studio-vendor/RoomEnvironment.js'),
-    import('./studio-room.js?v=startup-1'),
+    import('./studio-room.js?v=startup-2'),
     import('./studio-batching.js?v=startup-1'),
   ]);
   entryBoot?.advance(42);
