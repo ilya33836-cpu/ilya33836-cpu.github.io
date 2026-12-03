@@ -3323,10 +3323,11 @@ async function loadStudio({ entry, partDirectory, sizes, sha256 }) {
     }
   }
 
-  async function download(url, timeout, cache = 'default') {
+  async function download(url, timeout, cache = 'default', parent = signal) {
+    if (parent.aborted) throw parent.reason;
     const current = new AbortController();
     const cancel = () => current.abort();
-    signal.addEventListener('abort', cancel, { once: true });
+    parent.addEventListener('abort', cancel, { once: true });
     const limit = setTimeout(cancel, timeout);
     try {
       const response = await fetch(url, { signal: current.signal, cache, priority: 'high' });
@@ -3334,21 +3335,31 @@ async function loadStudio({ entry, partDirectory, sizes, sha256 }) {
       return await response.arrayBuffer();
     } finally {
       clearTimeout(limit);
-      signal.removeEventListener('abort', cancel);
+      parent.removeEventListener('abort', cancel);
     }
   }
 
   async function fetchPart(index) {
+    const urls = [document.baseURI, ...(githubRaw ? [githubRaw] : [])]
+      .map(base => new URL(`${partDirectory}/part-${index}.bin`, base));
+
+    async function readPart(url, attempt, group) {
+      const bytes = await download(url, 3800, attempt ? 'reload' : 'default', group);
+      if (bytes.byteLength !== sizes[index]) throw new Error('Incomplete studio part');
+      return bytes;
+    }
+
     for (let attempt = 0; !signal.aborted; attempt++) {
-      // A stalled Pages connection must not block all retries to the same asset.
-      const base = githubRaw && attempt % 2 === 0 ? githubRaw : document.baseURI;
-      const url = new URL(`${partDirectory}/part-${index}.bin`, base);
+      const requests = new AbortController();
+      const cancel = () => requests.abort();
+      signal.addEventListener('abort', cancel, { once: true });
       try {
-        const bytes = await download(url, 5500, attempt ? 'reload' : 'default');
-        if (bytes.byteLength !== sizes[index]) throw new Error('Incomplete studio part');
-        return bytes;
+        return await Promise.any(urls.map(url => readPart(url, attempt, requests.signal)));
       } catch (error) {
         if (signal.aborted || attempt === 4) throw error;
+      } finally {
+        cancel();
+        signal.removeEventListener('abort', cancel);
       }
     }
     throw signal.reason;
@@ -3367,29 +3378,54 @@ async function loadStudio({ entry, partDirectory, sizes, sha256 }) {
       }
     }
 
-    await Promise.all(Array.from({ length: 5 }, readParts));
+    await Promise.all(Array.from({ length: 4 }, readParts));
     const stream = new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
-    return await importCode(await new Response(stream).arrayBuffer());
+    return await new Response(stream).arrayBuffer();
+  }
+
+  // The key stays constant, while the verified release hash invalidates old code.
+  const cacheKey = new URL('studio-start.js', document.baseURI);
+  const cache = await window.caches?.open('portfolio-studio-runtime').catch(() => undefined);
+
+  async function readCachedModule() {
+    try {
+      const cached = await cache?.match(cacheKey);
+      if (cached?.headers.get('X-Studio-SHA256') === sha256) {
+        return await importCode(await cached.arrayBuffer());
+      }
+    } catch (error) {
+      console.warn('Studio cache could not be read.', error);
+    }
   }
 
   const deadline = setTimeout(() => controller.abort(), 52000);
   try {
-    let module;
-    try {
-      const code = await download(entry, 3000);
-      module = await importCode(code);
-      boot.source = 'module';
-    } catch (error) {
-      if (signal.aborted || typeof DecompressionStream !== 'function') throw error;
-      module = await loadParts();
-      boot.source = 'parts';
-    } finally {
-      clearTimeout(deadline);
-      controller.abort();
+    let module = await readCachedModule();
+    if (module) {
+      boot.source = 'cache';
+    } else {
+      try {
+        const code = await download(entry, 3000);
+        module = await importCode(code);
+        boot.source = 'module';
+      } catch (error) {
+        if (signal.aborted || typeof DecompressionStream !== 'function') throw error;
+        const code = await loadParts();
+        module = await importCode(code);
+        boot.source = 'parts';
+        await cache?.put(cacheKey, new Response(code, {
+          headers: { 'X-Studio-SHA256': sha256 },
+        })).catch(() => {});
+      }
     }
+    clearTimeout(deadline);
+    controller.abort();
     await module.startStudio();
   } catch (error) {
     boot.fail(error);
+  } finally {
+    clearTimeout(deadline);
+    controller.abort();
   }
 }
 
