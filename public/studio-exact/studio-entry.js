@@ -2,7 +2,7 @@
 // This exit also works when the main module cannot be fetched or parsed.
 (() => {
   const boot = window.studioBoot;
-  if (!boot?.active) return;
+  if (!boot?.active || boot.onFallback) return;
   boot.onFallback = async () => {
     document.body.classList.remove('scene-ready', 'scene-in-view', 'is-loading', 'scene-starting', 'preview-in-view');
     document.body.classList.add('is-static');

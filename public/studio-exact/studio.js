@@ -5,7 +5,7 @@ import { addStudioDepth, cullDarkLightContributions, indexExtrudedPanel, sortStu
 import { bakeFloorDaylight, bakeFloorOcclusionPair, bakeSurfaceOcclusion } from './studio-surface-occlusion.js?v=fast-start-1';
 import { createDeskProps } from './studio-desk-props.js?v=interior-audit-39';
 import { addOfficeDaylight, addWindowFill, captureOfficeReflections, loadOfficeReflection } from './studio-lighting.js?v=fast-start-1';
-import { createOfficeSurfaces } from './studio-room-materials.js?v=startup-2';
+import { createOfficeSurfaces } from './studio-room-materials.js?v=boot-guard-1';
 import {
   advanceStudioProgress, createStudioRoute, cursorLookAngles, sampleStudioRoute, studioCameraFov, DESK_ROUTE_END,
   GALLERY_ENTRY, GALLERY_OVERVIEW, GALLERY_STANDS, GALLERY_STAND_SIZE, GALLERY_TEXT_START, GALLERY_WALL, STUDIO_ARCH,
@@ -625,7 +625,7 @@ async function createStudio() {
     import('./studio-vendor/three.module.min.js'),
     import('./studio-vendor/RoundedBoxGeometry.js?v=indexed-1'),
     import('./studio-vendor/RoomEnvironment.js'),
-    import('./studio-room.js?v=fast-start-1'),
+    import('./studio-room.js?v=boot-guard-1'),
     import('./studio-batching.js?v=fast-start-1'),
   ]);
   entryBoot?.advance(42);
