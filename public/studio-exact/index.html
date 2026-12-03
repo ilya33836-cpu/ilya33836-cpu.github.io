@@ -17,8 +17,8 @@
       background: radial-gradient(ellipse at 50% 43%, #fff, #f0f5f9 75%); color: #1c394e; touch-action: none;
     }
     .entry-progress { display: grid; justify-items: center; gap: 24px; }
-    .entry-skip { display: none; }
-    .studio-booting.studio-load-wait .entry-skip { display: block; position: absolute; top: calc(50% + 99px); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 18px; border: 1px solid #a7becd; border-radius: 24px; background: #fff; color: #194e70; font: 500 13px system-ui, sans-serif; cursor: pointer; }
+    .entry-retry { display: none; }
+    .studio-booting.studio-load-wait .entry-retry { display: block; position: absolute; top: calc(50% + 99px); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 18px; border: 1px solid #a7becd; border-radius: 24px; background: #fff; color: #194e70; font: 500 13px system-ui, sans-serif; cursor: pointer; }
     .entry-mark { position: relative; width: 116px; height: 104px; }
     .entry-square { position: absolute; width: 65px; height: 65px; box-sizing: border-box; border-radius: 17px; }
     .entry-square::before, .entry-square::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
@@ -48,15 +48,11 @@
       history.scrollRestoration = 'manual';
       let stylesReady;
       let progress = 0;
-      let stalled, deadline, skipTimer;
+      let stalled;
       function watchForStall() {
         clearTimeout(stalled);
-        stalled = setTimeout(() => boot.fallback('stage-timeout'), 10000);
-      }
-      function revealFallback() {
-        if (!boot.active) return;
-        document.body?.classList.add('is-static');
-        boot.finish('fallback');
+        root.classList.remove('studio-load-wait');
+        stalled = setTimeout(() => root.classList.add('studio-load-wait'), 10000);
       }
       const boot = window.studioBoot = {
         active: true,
@@ -88,47 +84,39 @@
         },
         finish(mode = 'ready') {
           if (!boot.active) return;
-          if (mode !== 'fallback') boot.advance(100);
+          boot.advance(100);
           boot.active = false;
           boot.mode = mode;
           clearTimeout(stalled);
-          clearTimeout(deadline);
-          clearTimeout(skipTimer);
           root.dataset.studioBoot = mode;
           root.classList.remove('studio-booting', 'studio-load-wait');
           history.scrollRestoration = restoration;
           dispatchEvent(new Event('studio:revealed'));
           document.getElementById('studio-entry')?.setAttribute('aria-hidden', 'true');
         },
-        fallback(reason) {
-          if (!boot.active || boot.reason) return;
-          boot.reason = reason;
-          if (!boot.onFallback) return revealFallback();
-          // A fallback may itself be waiting for styles or a poster.
-          const guard = setTimeout(revealFallback, 1200);
-          Promise.resolve().then(() => boot.onFallback()).finally(() => {
-            clearTimeout(guard);
-            revealFallback();
-          }).catch(() => {});
+        fail(error) {
+          if (!boot.active) return;
+          clearTimeout(stalled);
+          console.warn('Studio startup failed.', error);
+          root.classList.add('studio-load-error', 'studio-load-wait');
+          document.getElementById('studio-entry').setAttribute('aria-label', 'Не удалось открыть 3D');
+          document.querySelector('.entry-caption').firstChild.textContent = 'Не удалось открыть 3D ';
         },
       };
       watchForStall();
-      deadline = setTimeout(() => boot.fallback('startup-timeout'), 18000);
-      skipTimer = setTimeout(() => root.classList.add('studio-load-wait'), 6500);
       addEventListener('error', event => {
-        if (event.target?.matches?.('script[data-studio-main]')) boot.fallback('module-error');
+        if (event.target?.matches?.('script[data-studio-main]')) boot.fail(new Error('Studio module failed to load'));
       }, true);
       const guardInput = event => {
         if (!boot.active) return;
         if (event.type === 'wheel') event.preventDefault();
         else if (['Tab', 'Enter', 'Escape', ' ', 'ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End'].includes(event.key)) {
           if (root.classList.contains('studio-load-wait')) {
-            if (event.key === 'Tab') document.getElementById('entry-skip')?.focus();
-            if (event.target?.id === 'entry-skip' && ['Enter', ' '].includes(event.key)) return;
+            if (event.key === 'Tab') document.getElementById('entry-retry')?.focus();
+            if (event.target?.id === 'entry-retry' && ['Enter', ' '].includes(event.key)) return;
           }
           event.preventDefault();
           event.stopImmediatePropagation();
-          if (event.key === 'Escape') boot.fallback('user-skip');
         }
       };
       const guardFocus = event => {
@@ -187,12 +175,8 @@
       body :is(.intro-fallback, .scene-poster) { background-position: center 58%; }
     }
   </style>
-<link as="image" fetchpriority="high" href="apple-media/studio-palette-wide.webp?v=studio-palette-49" media="(min-width: 761px) and (aspect-ratio &gt; 3/2)" rel="preload"/>
-<link as="image" fetchpriority="high" href="apple-media/studio-palette-tablet.webp?v=studio-palette-49" media="(min-width: 761px) and (max-aspect-ratio: 3/2)" rel="preload"/>
-<link as="image" fetchpriority="high" href="apple-media/studio-palette-mobile.webp?v=studio-palette-49" media="(max-width: 760px)" rel="preload"/>
 <script async="" src="case-gallery.js?v=exhibits-30"></script>
-<script async="" src="studio-entry.js?v=boot-guard-1"></script>
-<script data-studio-main="" src="studio.js?v=boot-guard-2" type="module"></script>
+<script data-studio-main="" src="studio.js?v=studio-retry-1" type="module"></script>
 
 <link href="../favicon.svg" rel="icon" type="image/svg+xml"/><link data-studio-style="" href="portfolio.css?v=mobile-7" media="print" fetchpriority="high" onerror="this.dataset.loaded='error'" onload="this.media='all';this.dataset.loaded='true'" rel="stylesheet"/></head>
 <body>
@@ -204,7 +188,7 @@
 <div class="entry-track"></div>
 </div>
 </div>
-<button class="entry-skip" id="entry-skip" onclick="window.studioBoot.fallback('user-skip')" type="button">Открыть без 3D</button>
+<button class="entry-retry" id="entry-retry" onclick="location.reload()" type="button">Повторить загрузку</button>
 </div>
 <script>window.studioBoot.advance(4); window.studioBoot.stylesReady();</script>
 <header class="header">

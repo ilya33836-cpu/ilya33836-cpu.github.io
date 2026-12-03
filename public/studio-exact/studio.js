@@ -380,12 +380,6 @@ function showStatic() {
   viewToggle.querySelector('.view-toggle-label').textContent = 'Включить 3D';
 }
 
-if (entryBoot?.active) entryBoot.onFallback = () => {
-  showStatic();
-  jumpTo(chapterFromHash(location.hash) || 'overview', 'instant');
-  entryBoot.finish('fallback');
-};
-
 async function showScene() {
   if (starting) return starting;
   let cancel;
@@ -446,13 +440,15 @@ async function showScene() {
       if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
       requestAnimationFrame(()=>requestAnimationFrame(()=>body.classList.remove('scene-starting')));
     } catch (error) {
-      console.info('Studio: switching to the accessible project view.', error.message);
+      if (entryBoot?.active) {
+        engine?.suspend();
+        body.classList.remove('scene-ready', 'is-loading', 'scene-starting');
+        entryBoot.fail(error);
+        return;
+      }
+      console.warn('Studio could not start.', error);
       showStatic();
-      if (!entryBoot?.active) entryBoot?.finish('fallback');
-      const fallbackChapter = pendingJump || chapterFromHash(location.hash) || 'overview';
-      jumpTo(fallbackChapter, 'instant');
-      await Promise.race([revealInitialContent('fallback', chapters.find(chapter => chapter.dataset.chapter === fallbackChapter),
-        () => jumpTo(fallbackChapter, 'instant')), cancelled]);
+      jumpTo(chapterFromHash(location.hash) || 'overview', 'instant');
     } finally {
       cancelStartupMedia = undefined;
       if (cancelSceneStartup === cancel) cancelSceneStartup = undefined;
@@ -617,7 +613,7 @@ async function revealInitialContent(mode, target, align) {
   align?.();
   await new Promise(resolve => requestAnimationFrame(() => { entryBoot.finish(mode); resolve(); }));
 }
-startJourney();
+await startJourney();
 
 async function createStudio() {
   const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));

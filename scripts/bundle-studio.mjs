@@ -1,29 +1,47 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 
 const studioDir = 'dist/studio-exact';
 const indexPath = join(studioDir, 'index.html');
 const html = await readFile(indexPath, 'utf8');
 const styleLinks = [...html.matchAll(/<link data-studio-style=""[^>]*href="([^"?]+)[^"]*"[^>]*\/>/g)];
+const entry = html.match(/<script data-studio-main="" src="studio\.js(\?[^"]+)" type="module"><\/script>/);
 
-if (!styleLinks.length || !html.includes('src="studio.js?')) {
-  throw new Error('Missing studio entry points');
+if (!styleLinks.length || !entry) throw new Error('Missing studio entry points');
+
+const { outputFiles } = await build({
+  entryPoints: [join(studioDir, 'studio.js')],
+  bundle: true,
+  format: 'esm',
+  target: 'es2022',
+  minify: true,
+  write: false,
+  define: { 'import.meta.url': 'document.baseURI' },
+});
+
+// The same module can be imported from the normal URL or rebuilt from its
+// small downloads. Importing it never starts a second renderer.
+const moduleCode = `export async function startStudio(){\n${outputFiles[0].text}\n}\n`;
+const compressed = gzipSync(moduleCode, { level: 9 });
+const version = createHash('sha256').update(moduleCode).digest('hex').slice(0, 12);
+const partDirectory = `studio-start-parts/${version}`;
+const partSize = 12 * 1024;
+const sizes = [];
+
+await mkdir(join(studioDir, partDirectory), { recursive: true });
+const writes = [writeFile(join(studioDir, 'studio-start.js'), moduleCode)];
+for (let offset = 0; offset < compressed.length; offset += partSize) {
+  const part = compressed.subarray(offset, offset + partSize);
+  writes.push(writeFile(join(studioDir, partDirectory, `part-${sizes.length}.bin`), part));
+  sizes.push(part.length);
 }
 
 const styles = await Promise.all(styleLinks.map(([, file]) =>
   readFile(join(studioDir, file), 'utf8'),
 ));
-
-await build({
-  entryPoints: [join(studioDir, 'studio.js')],
-  outfile: join(studioDir, 'studio-start.js'),
-  bundle: true,
-  format: 'esm',
-  target: 'es2022',
-  minify: true,
-});
-
 let bundledHtml = html;
 for (const [index, [link]] of styleLinks.entries()) {
   bundledHtml = bundledHtml.replace(link, () => index === 0
@@ -31,8 +49,11 @@ for (const [index, [link]] of styleLinks.entries()) {
     : '');
 }
 
+const loader = await readFile('scripts/studio-module-loader.js', 'utf8');
+const manifest = { entry: `./studio-start.js?v=${version}`, partDirectory, sizes };
 bundledHtml = bundledHtml
   .replace(/<noscript>\s*<link href="apple-fonts\.css[^]*?<\/noscript>/, '')
-  .replace('src="studio.js?', 'src="studio-start.js?');
+  .replace(entry[0], () => `<script data-studio-main type="module">\n${loader}\nloadStudio(${JSON.stringify(manifest)});\n</script>`);
 
+await Promise.all(writes);
 await writeFile(indexPath, bundledHtml);
