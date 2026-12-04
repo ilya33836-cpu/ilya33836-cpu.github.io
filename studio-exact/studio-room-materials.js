@@ -1,59 +1,47 @@
 import { officePixels } from './studio-material-pixels.js?v=startup-1';
 
-function loadStartupTexture(loader, url, remaining) {
-  return new Promise((resolve, reject) => {
-    let expired = false;
-    const timer = setTimeout(() => {
-      expired = true;
-      reject(new Error(`Texture download timed out: ${url.pathname}`));
-    }, remaining);
-    loader.loadAsync(url.href).then(map => {
-      clearTimeout(timer);
-      if (expired) map.dispose();
-      else resolve(map);
-    }, error => {
-      clearTimeout(timer);
-      reject(error);
-    });
-  });
-}
-
 function createStartupTextureLoader(THREE) {
   const loader = new THREE.TextureLoader();
-  const scans = [];
-  const generated = [];
-  const deadline = performance.now() + 5500;
+  const cache = window.caches?.open('portfolio-room-images-v1').catch(() => undefined);
+  const queue = [];
+  const deadline = performance.now() + 20000;
   let active = 0;
-
-  function drain() {
-    while (active < 6 && (scans.length || generated.length)) {
-      const { url, resolve, reject } = scans.shift() ?? generated.shift();
+  let finished = 0;
+  async function load(url) {
+    const storage = await cache;
+    let response = await storage?.match(url).catch(() => undefined);
+    if (!response) {
       const remaining = deadline - performance.now();
-      if (remaining <= 0) {
-        reject(new Error(`Texture download timed out: ${url.pathname}`));
-        continue;
-      }
-
+      if (remaining <= 0) throw new Error('Room texture download timed out');
+      response = await fetch(url, { signal: AbortSignal.timeout(remaining), priority: 'high' });
+      if (!response.ok) throw new Error(`Room texture returned ${response.status}`);
+      // Cache the original image, including successful first-time downloads.
+      // Future visits decode local bytes instead of waiting for the server.
+      const headers = response.headers;
+      const image = await response.blob();
+      void storage?.put(url, new Response(image, { headers })).catch(() => {});
+      response = new Response(image);
+    }
+    const blob = URL.createObjectURL(await response.blob());
+    try { return await loader.loadAsync(blob); }
+    finally { URL.revokeObjectURL(blob); }
+  }
+  function drain() {
+    while (active < 8 && queue.length) {
+      const { url, resolve, reject } = queue.shift();
       active++;
-      loadStartupTexture(loader, url, remaining).then(resolve, reject).finally(() => {
+      load(url).then(resolve, reject).finally(() => {
         active--;
+        finished++;
+        window.studioBoot?.advance(42 + Math.floor(3 * finished / 15));
         drain();
       });
     }
   }
-
-  const loadIndividual = (url, scan = false) => new Promise((resolve, reject) => {
-    (scan ? scans : generated).push({ url, resolve, reject });
+  return url => new Promise((resolve, reject) => {
+    queue.push({ url, resolve, reject });
     queueMicrotask(drain);
   });
-  return async (url, scan = false) => {
-    const packed = await window.studioTexturePacks?.get(url);
-    if (packed) {
-      try { return await loader.loadAsync(packed); }
-      catch { /* Recover with the original individual file below. */ }
-    }
-    return loadIndividual(url, scan);
-  };
 }
 
 // Material detail belongs to the physical office; product screens keep their original pixels.
