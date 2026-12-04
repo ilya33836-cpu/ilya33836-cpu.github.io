@@ -731,7 +731,6 @@ async function createStudio() {
   const camera = new THREE.PerspectiveCamera(deskFov, innerWidth / innerHeight, .18, 65);
   const officeSurfaces = createOfficeSurfaces(THREE, textureCanvas, renderer.capabilities.getMaxAnisotropy());
   const reflection = loadOfficeReflection(THREE, innerWidth <= 760);
-  await officeSurfaces.ready;
   entryBoot?.advance(45);
   // Queue uploads of the room scans before building the geometry. The GPU
   // can prepare mipmaps while the main thread builds the devices and room.
