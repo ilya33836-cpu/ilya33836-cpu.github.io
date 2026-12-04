@@ -4,23 +4,29 @@ function createStartupTextureLoader(THREE) {
   const loader = new THREE.TextureLoader();
   const cache = window.caches?.open('portfolio-room-images-v1').catch(() => undefined);
   const queue = [];
-  const deadline = performance.now() + 20000;
+  const deadline = performance.now() + 5500;
   let active = 0;
   let finished = 0;
   async function load(url) {
     const storage = await cache;
     let response = await storage?.match(url).catch(() => undefined);
     if (!response) {
-      const remaining = deadline - performance.now();
-      if (remaining <= 0) throw new Error('Room texture download timed out');
-      response = await fetch(url, { signal: AbortSignal.timeout(remaining), priority: 'high' });
-      if (!response.ok) throw new Error(`Room texture returned ${response.status}`);
-      // Cache the original image, including successful first-time downloads.
-      // Future visits decode local bytes instead of waiting for the server.
-      const headers = response.headers;
-      const image = await response.blob();
-      void storage?.put(url, new Response(image, { headers })).catch(() => {});
-      response = new Response(image);
+      const downloading = fetch(url, { signal: AbortSignal.timeout(20000) }).then(async fetched => {
+        if (!fetched.ok) throw new Error(`Room texture returned ${fetched.status}`);
+        const image = await fetched.blob();
+        void storage?.put(url, new Response(image, { headers: fetched.headers })).catch(() => {});
+        return image;
+      });
+      // Retain the original first-frame budget. Slow downloads can still fill
+      // the cache after it, instead of holding the loader or being lost on abort.
+      void downloading.catch(() => {});
+      let timer;
+      try {
+        const image = await Promise.race([downloading, new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Room texture download timed out')), Math.max(0, deadline - performance.now()));
+        })]);
+        response = new Response(image);
+      } finally { clearTimeout(timer); }
     }
     const blob = URL.createObjectURL(await response.blob());
     try { return await loader.loadAsync(blob); }
