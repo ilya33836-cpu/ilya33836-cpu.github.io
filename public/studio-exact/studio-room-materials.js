@@ -42,10 +42,18 @@ function createStartupTextureLoader(THREE) {
     }
   }
 
-  return (url, scan = false) => new Promise((resolve, reject) => {
+  const loadIndividual = (url, scan = false) => new Promise((resolve, reject) => {
     (scan ? scans : generated).push({ url, resolve, reject });
     queueMicrotask(drain);
   });
+  return async (url, scan = false) => {
+    const packed = await window.studioTexturePacks?.get(url);
+    if (packed) {
+      try { return await loader.loadAsync(packed); }
+      catch { /* Recover with the original individual file below. */ }
+    }
+    return loadIndividual(url, scan);
+  };
 }
 
 // Material detail belongs to the physical office; product screens keep their original pixels.

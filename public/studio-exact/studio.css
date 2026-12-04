@@ -783,3 +783,9 @@ body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle:hover { backgr
   .chapter-nav .route-stops button { padding-inline: 9px; }
   body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle { right: 12px; min-height: 44px; }
 }
+/* Keep the old opaque frame underneath the appearing view: no white midpoint. */
+::view-transition-group(root) { animation: none; }
+::view-transition-old(root) { animation: none; opacity: 1; z-index: 1; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 2; mix-blend-mode: normal; animation: studio-view-appear 900ms ease-in-out both; }
+@keyframes studio-view-appear { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-new(root) { animation-duration: 1ms; } }

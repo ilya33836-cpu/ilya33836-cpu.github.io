@@ -361,6 +361,56 @@ function suspendStudio() {
 let desktopFlat;
 let desktopFlatLoading;
 let desktopFlatVersion = 0;
+let switchingView = false;
+let desktopFlatAssets;
+function prepareDesktopFlat() {
+  if (desktopFlatAssets) return desktopFlatAssets;
+  const css = document.createElement('link');
+  css.rel = 'stylesheet';
+  css.href = new URL('./desktop-flat.css?v=crossfade-2', document.baseURI).href;
+  const styled = new Promise((resolve, reject) => {
+    css.onload = resolve;
+    css.onerror = reject;
+  });
+  document.head.appendChild(css);
+  desktopFlatAssets = Promise.all([
+    import(new URL('./desktop-flat.js?v=crossfade-2', document.baseURI).href), styled,
+  ]).then(([module]) => module).catch(error => {
+    css.remove();
+    desktopFlatAssets = undefined;
+    throw error;
+  });
+  return desktopFlatAssets;
+}
+function prepareStudio() {
+  return engine ? Promise.resolve(engine) : engineCreation ||= createStudio().then(created => {
+    engine = created;
+    if (!body.classList.contains('is-loading')) created.suspend();
+    return created;
+  }).catch(error => { engineCreation = undefined; throw error; });
+}
+async function enterSceneWithTransition() {
+  // Network and shader preparation happen while the ordinary page remains
+  // usable; the actual crossfade only starts when the renderer is prepared.
+  await prepareStudio();
+  await switchPortfolioView(() => showScene());
+}
+async function switchPortfolioView(changeView) {
+  if (switchingView) return;
+  switchingView = true;
+  try {
+    if (!document.startViewTransition || motionPreference.matches) {
+      await changeView();
+      return;
+    }
+    // The browser holds the complete old frame (including WebGL) until the
+    // next view is ready, then fades the new frame over that opaque backdrop.
+    const transition = document.startViewTransition(async () => {
+      await changeView();
+    });
+    await transition.finished;
+  } finally { switchingView = false; }
+}
 function showStatic() {
   navigationDestination = undefined;
   cancelSceneStartup?.();
@@ -386,25 +436,14 @@ function showStatic() {
   viewToggle.querySelector('.view-toggle-label').textContent = 'Включить 3D';
   if (innerWidth > 760 && !matchMedia('(pointer: coarse) and (max-width: 1024px)').matches && !desktopFlatLoading) {
     const version = ++desktopFlatVersion;
-    const css = document.createElement('link');
-    css.rel = 'stylesheet';
-    css.href = new URL('./desktop-flat.css?v=green-catalog-1', document.baseURI).href;
-    const styled = new Promise((resolve, reject) => {
-      css.onload = resolve;
-      css.onerror = reject;
-    });
-    document.head.appendChild(css);
-    desktopFlatLoading = Promise.all([
-      import(new URL('./desktop-flat.js?v=green-catalog-1', document.baseURI).href), styled,
-    ]).then(([module]) => {
+    desktopFlatLoading = prepareDesktopFlat().then(module => {
       if (version !== desktopFlatVersion || !staticView) return;
       desktopFlat = module.mountDesktopFlat(() => {
         pendingJump = 'overview';
-        return showScene();
+        return enterSceneWithTransition();
       });
     }).catch(error => {
       console.warn('Desktop catalogue could not start.', error);
-      css.remove();
       desktopFlatLoading = undefined;
     });
   }
@@ -426,11 +465,7 @@ async function showScene() {
       viewToggle.setAttribute('aria-pressed', 'false');
       viewToggle.querySelector('.view-toggle-label').textContent = 'Без движения';
       updateJourney();
-      const creation = engine ? Promise.resolve(engine) : engineCreation ||= createStudio().then(created => {
-        engine = created;
-        if (!body.classList.contains('is-loading')) created.suspend();
-        return created;
-      }).catch(error => { engineCreation = undefined; throw error; });
+      const creation = prepareStudio();
       const created = await Promise.race([creation, cancelled]);
       if (!created) return;
       if (!body.classList.contains('is-loading')) {
@@ -464,6 +499,7 @@ async function showScene() {
       }
       updateJourney();
       const stage = experience.getBoundingClientRect();
+      if (switchingView) engine.renderNow();
       if (stage.bottom > innerHeight * .6 && stage.top < innerHeight * .6) {
         const rendered = await Promise.race([engine.firstFrame.then(() => true), cancelled]);
         if (!rendered) return;
@@ -472,6 +508,9 @@ async function showScene() {
       entryBoot?.finish('scene');
       performance.mark('studio-scene-ready');
       if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
+      if (innerWidth > 760 && 'requestIdleCallback' in window) {
+        requestIdleCallback(() => { void prepareDesktopFlat().catch(() => {}); }, { timeout: 2000 });
+      }
       requestAnimationFrame(()=>requestAnimationFrame(()=>body.classList.remove('scene-starting')));
     } catch (error) {
       if (entryBoot?.active) {
@@ -525,15 +564,15 @@ document.addEventListener('keydown', event => {
 viewToggle.addEventListener('click', async () => {
   if (staticView) {
     pendingJump = activeChapter;
-    await showScene();
+    await enterSceneWithTransition();
   } else {
     const chapter = activeChapter;
-    body.classList.add('studio-view-fade-out');
-    setTimeout(() => {
+    await switchPortfolioView(async () => {
       showStatic();
       jumpTo(chapter, 'instant');
-      body.classList.remove('studio-view-fade-out');
-    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 720);
+      await desktopFlatLoading;
+      await desktopFlat?.ready;
+    });
   }
 });
 motionPreference.addEventListener('change', event => {
@@ -1837,6 +1876,10 @@ async function createStudio() {
   else setTimeout(loadHiddenPosters, 0);
   return {
     firstFrame,
+    renderNow() {
+      if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      renderFrame(performance.now());
+    },
     update(value, inView) {
       targetProgress = value;
       if (!inView) {

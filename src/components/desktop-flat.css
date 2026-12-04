@@ -109,15 +109,3 @@ body.desktop-flat-active > :is(.header, main, .chapter-nav, .view-toggle, .basic
   .desktop-flat .m-service > a,
   .desktop-flat .m-service-project { animation: none; }
 }
-/* Keep the current screen still while it dissolves into the ready 3D scene. */
-.studio-portal-active { overflow: hidden; }
-.studio-portal { position: fixed; z-index: 2147483000; inset: 0; overflow: hidden; opacity: 1; transition: opacity 1050ms cubic-bezier(.22,1,.36,1); }
-.studio-portal > .mobile-site { position: absolute; overflow: hidden; pointer-events: none; }
-.studio-portal-reveal { opacity: 0; }
-#desktop-flat-app { animation: studio-flat-appear 850ms cubic-bezier(.22,1,.36,1) both; }
-body.studio-view-fade-out .experience,
-body.studio-view-fade-out .header,
-body.studio-view-fade-out .chapter-nav,
-body.studio-view-fade-out .view-toggle { opacity: 0; transition: opacity 720ms cubic-bezier(.4,0,.2,1); }
-@keyframes studio-flat-appear { from { opacity: 0; } to { opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .studio-portal { transition-duration: 120ms; } }

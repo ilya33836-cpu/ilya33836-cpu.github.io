@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { MobilePortfolio } from './components/MobilePortfolio'
 import './components/mobile-portfolio.css'
 import './components/desktop-flat.css'
@@ -30,37 +31,21 @@ export function mountDesktopFlat(onEnterStudio: () => Promise<void>) {
   const enterStudio = async () => {
     if (entering) return
     entering = true
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      await onEnterStudio()
-      return
-    }
-    // Freeze the current screen so only opacity changes as the ready scene appears.
-    const currentPage = host.querySelector<HTMLElement>('.desktop-flat')!
-    const snapshot = currentPage.cloneNode(true) as HTMLElement
-    snapshot.inert = true
-    snapshot.style.width = `${currentPage.clientWidth}px`
-    snapshot.querySelectorAll('dialog').forEach(element => element.remove())
-    const portal = document.createElement('div')
-    portal.className = 'studio-portal'
-    portal.setAttribute('role', 'status')
-    portal.setAttribute('aria-label', 'Открываем 3D-студию')
-    portal.appendChild(snapshot)
-    document.body.appendChild(portal)
-    snapshot.scrollTop = currentPage.scrollTop
-    document.body.classList.add('studio-portal-active')
-    try {
-      await onEnterStudio()
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-      portal.classList.add('studio-portal-reveal')
-      await new Promise(resolve => setTimeout(resolve, 1100))
-    } finally {
-      portal.remove()
-      document.body.classList.remove('studio-portal-active')
-      entering = false
-    }
+    try { await onEnterStudio() }
+    finally { entering = false }
   }
-  root.render(<MobilePortfolio desktop originalHero={hero} onEnterStudio={enterStudio}/>)
+  flushSync(() => root.render(<MobilePortfolio desktop originalHero={hero} onEnterStudio={enterStudio}/>))
+  // The view transition keeps the old screen until the React commit and all
+  // visible images are ready; it never exposes an empty mount container.
+  const ready = (async () => {
+    const visibleImages = [...host.querySelectorAll<HTMLImageElement>('img')].filter(image => {
+      const bounds = image.getBoundingClientRect()
+      return bounds.bottom > 0 && bounds.top < innerHeight
+    })
+    await Promise.all(visibleImages.map(image => image.decode().catch(() => {})))
+  })()
   return {
+    ready,
     unmount() {
       heroDescription.textContent = originalDescription
       desktopPoster.remove()

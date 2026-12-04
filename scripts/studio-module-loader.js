@@ -1,7 +1,35 @@
-async function loadStudio({ entry, partDirectory, sizes, sha256 }) {
+async function loadStudio({ entry, partDirectory, sizes, sha256, texturePacks }) {
   const boot = window.studioBoot;
   const controller = new AbortController();
   const { signal } = controller;
+
+  // Start original room images while the runtime module is still downloading.
+  // Failed packs keep the existing individual-image recovery path available.
+  if (texturePacks) {
+    const files = new Map();
+    const selected = matchMedia('(max-width: 760px)').matches ? texturePacks.compact : texturePacks.desktop;
+    selected.forEach(pack => {
+      const packed = fetch(new URL(pack.url, document.baseURI), {
+        signal: AbortSignal.timeout(12000), priority: 'high',
+      }).then(async response => {
+        if (!response.ok) throw new Error(`Material pack returned ${response.status}`);
+        const bytes = await response.arrayBuffer();
+        const expected = pack.files.reduce((sum, file) => sum + file.size, 0);
+        if (bytes.byteLength !== expected) throw new Error('Incomplete material pack');
+        let offset = 0;
+        return new Map(pack.files.map(file => {
+          const blob = new Blob([bytes.slice(offset, offset += file.size)], {
+            type: file.path.endsWith('.png') ? 'image/png' : 'image/webp',
+          });
+          return [file.path, URL.createObjectURL(blob)];
+        }));
+      }).catch(() => undefined);
+      pack.files.forEach(file => files.set(file.path, packed.then(images => images?.get(file.path))));
+    });
+    window.studioTexturePacks = {
+      get(url) { return files.get(url.pathname.split('/apple-media/')[1]); },
+    };
+  }
 
   const githubRaw = location.hostname === 'ilya33836-cpu.github.io'
     ? 'https://raw.githubusercontent.com/ilya33836-cpu/ilya33836-cpu.github.io/gh-pages/studio-exact/'
