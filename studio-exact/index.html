@@ -3649,6 +3649,9 @@ async function loadStudio({ entry, partDirectory, sizes, sha256, texturePacks })
     const files = new Map();
     const selected = matchMedia('(max-width: 760px)').matches ? texturePacks.compact : texturePacks.desktop;
     const cache = window.caches?.open('portfolio-room-textures').catch(() => undefined);
+    const packController = new AbortController();
+    const packDeadline = setTimeout(() => packController.abort(), 12000);
+    const packDownloads = [];
     const queue = [];
     let active = 0;
     function drain() {
@@ -3664,15 +3667,17 @@ async function loadStudio({ entry, partDirectory, sizes, sha256, texturePacks })
     });
     async function readChunk(pack, index) {
       for (let attempt = 0; attempt < 3; attempt++) {
+        if (packController.signal.aborted) throw new Error('Material pack download timed out');
         try {
           const response = await fetch(new URL(`${pack.url}/part-${index}.bin`, document.baseURI), {
-            signal: AbortSignal.timeout(3800), cache: attempt ? 'reload' : 'default',
+            signal: AbortSignal.any([packController.signal, AbortSignal.timeout(3800)]),
+            cache: attempt ? 'reload' : 'default',
           });
           if (!response.ok) throw new Error(`Material chunk returned ${response.status}`);
           const bytes = await response.arrayBuffer();
           if (bytes.byteLength !== pack.parts[index]) throw new Error('Incomplete material chunk');
           return bytes;
-        } catch (error) { if (attempt === 2) throw error; }
+        } catch (error) { if (packController.signal.aborted || attempt === 2) throw error; }
       }
     }
     selected.forEach(pack => {
@@ -3694,8 +3699,10 @@ async function loadStudio({ entry, partDirectory, sizes, sha256, texturePacks })
           return [file.path, URL.createObjectURL(blob)];
         }));
       })().catch(() => undefined);
+      packDownloads.push(packed);
       pack.files.forEach(file => files.set(file.path, packed.then(images => images?.get(file.path))));
     });
+    void Promise.all(packDownloads).finally(() => clearTimeout(packDeadline));
     window.studioTexturePacks = {
       get(url) { return files.get(url.pathname.split('/apple-media/')[1]); },
     };
