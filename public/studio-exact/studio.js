@@ -567,12 +567,23 @@ viewToggle.addEventListener('click', async () => {
     await enterSceneWithTransition();
   } else {
     const chapter = activeChapter;
+    viewToggle.disabled = true;
+    viewToggle.setAttribute('aria-busy', 'true');
+    try {
+      if (innerWidth > 760) {
+        const module = await prepareDesktopFlat();
+        await module.prepareFlatView();
+      }
     await switchPortfolioView(async () => {
       showStatic();
       jumpTo(chapter, 'instant');
       await desktopFlatLoading;
       await desktopFlat?.ready;
     });
+    } finally {
+      viewToggle.disabled = false;
+      viewToggle.removeAttribute('aria-busy');
+    }
   }
 });
 motionPreference.addEventListener('change', event => {

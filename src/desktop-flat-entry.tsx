@@ -3,6 +3,20 @@ import { flushSync } from 'react-dom'
 import { MobilePortfolio } from './components/MobilePortfolio'
 import './components/mobile-portfolio.css'
 import './components/desktop-flat.css'
+import { projects } from './data/projects'
+
+export async function prepareFlatView() {
+  const hash = location.hash
+  const showProjects = !hash.includes('contact') && !/offer|wall-video|wall-films|passage|services/.test(hash)
+    && /chapter-(?!overview|contact)|mobile-projects|#projects/.test(hash)
+  const urls = showProjects ? projects.slice(0, 4).map(project => project.image)
+    : ['apple-media/studio-hero-desktop-4k.webp']
+  await Promise.all(urls.map(async url => {
+    const image = new Image()
+    image.src = url
+    await image.decode().catch(() => {})
+  }))
+}
 
 export function mountDesktopFlat(onEnterStudio: () => Promise<void>) {
   const host = document.createElement('div')
