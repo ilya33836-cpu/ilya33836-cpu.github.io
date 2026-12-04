@@ -1,0 +1,3 @@
+/* Vite development styles. Replaced with compiled CSS during build:client. */
+@import '/src/components/mobile-portfolio.css';
+@import '/src/components/desktop-flat.css';

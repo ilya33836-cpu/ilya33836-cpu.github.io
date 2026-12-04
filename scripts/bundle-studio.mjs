@@ -58,3 +58,16 @@ bundledHtml = bundledHtml
 
 await Promise.all(writes);
 await writeFile(indexPath, bundledHtml);
+
+// Reuse the phone portfolio for desktop static mode, loaded only on demand.
+await build({
+  entryPoints: ['src/desktop-flat-entry.tsx'],
+  bundle: true,
+  format: 'esm',
+  jsx: 'automatic',
+  target: 'es2022',
+  minify: true,
+  outfile: join(studioDir, 'desktop-flat.js'),
+  define: { 'import.meta.env.BASE_URL': '"../"', 'process.env.NODE_ENV': '"production"' },
+  external: ['*.woff2'],
+});

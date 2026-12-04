@@ -169,7 +169,8 @@ let lastScrollFraction = 0;
 // Keep an explicit destination while smooth scrolling; resize must not preserve
 // an intermediate frame of that animation as the visitor's final position.
 let navigationDestination;
-let staticView = motionPreference.matches || navigator.connection?.saveData === true || entryBoot?.mode === 'fallback';
+const openFlat = new URLSearchParams(location.search).get('view') === 'flat';
+let staticView = openFlat || motionPreference.matches || navigator.connection?.saveData === true || entryBoot?.mode === 'fallback';
 let activeChapter = 'overview';
 let activeHeader;
 const caseViewer = createStudioCases({
@@ -355,6 +356,9 @@ function suspendStudio() {
   engine?.suspend();
 }
 
+let desktopFlat;
+let desktopFlatLoading;
+let desktopFlatVersion = 0;
 function showStatic() {
   navigationDestination = undefined;
   cancelSceneStartup?.();
@@ -378,9 +382,37 @@ function showStatic() {
   viewToggle.hidden = false;
   viewToggle.setAttribute('aria-pressed', 'true');
   viewToggle.querySelector('.view-toggle-label').textContent = 'Включить 3D';
+  if (innerWidth > 760 && !matchMedia('(pointer: coarse) and (max-width: 1024px)').matches && !desktopFlatLoading) {
+    const version = ++desktopFlatVersion;
+    const css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = new URL('./desktop-flat.css?v=green-catalog-1', document.baseURI).href;
+    const styled = new Promise((resolve, reject) => {
+      css.onload = resolve;
+      css.onerror = reject;
+    });
+    document.head.appendChild(css);
+    desktopFlatLoading = Promise.all([
+      import(new URL('./desktop-flat.js?v=green-catalog-1', document.baseURI).href), styled,
+    ]).then(([module]) => {
+      if (version !== desktopFlatVersion || !staticView) return;
+      desktopFlat = module.mountDesktopFlat(() => {
+        pendingJump = 'overview';
+        return showScene();
+      });
+    }).catch(error => {
+      console.warn('Desktop catalogue could not start.', error);
+      css.remove();
+      desktopFlatLoading = undefined;
+    });
+  }
 }
 
 async function showScene() {
+  desktopFlatVersion++;
+  desktopFlat?.unmount();
+  desktopFlat = undefined;
+  desktopFlatLoading = undefined;
   if (starting) return starting;
   let cancel;
   const cancelled = new Promise(resolve => { cancel = () => { pendingJump = undefined; resolve(undefined); }; });
@@ -494,8 +526,12 @@ viewToggle.addEventListener('click', async () => {
     await showScene();
   } else {
     const chapter = activeChapter;
-    showStatic();
-    jumpTo(chapter, 'instant');
+    body.classList.add('studio-view-fade-out');
+    setTimeout(() => {
+      showStatic();
+      jumpTo(chapter, 'instant');
+      body.classList.remove('studio-view-fade-out');
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 720);
   }
 });
 motionPreference.addEventListener('change', event => {

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ArrowLeft, Box, Grid2X2, List, UserRound, Send, ChevronDown } from 'lucide-react'
+import { ArrowUpRight, ArrowLeft, Box, Grid2X2, List, UserRound, Send, ChevronDown, PanelTop, Database, Bot, Workflow, PenTool } from 'lucide-react'
 import { projects, type Project } from '../data/projects'
 import { contact } from '../data/site'
 
 const assets = `${import.meta.env.BASE_URL}studio-exact/`
 const services = [
-  ['Сайты и лендинги', 'От 20 000 ₽', 'Структура, дизайн, адаптация под телефон и публикация сайта.'],
-  ['Сайт + CRM', 'От 50 000 ₽', 'Личные кабинеты, заявки, процессы и рабочее пространство сотрудников.'],
-  ['AI-агенты', 'По задаче', 'Ответы клиентам, база знаний, сбор заявок и передача диалога сотруднику.'],
-  ['Автоматизация бизнеса', 'От 19 900 ₽', 'Связываю CRM, таблицы, почту и Telegram. Убираю повторяющиеся действия.'],
-  ['Telegram-боты', 'От 15 000 ₽', 'Консультации, запись, анкеты, уведомления и интеграции с CRM.'],
-  ['Дизайн и разработка', 'По задаче', 'От прототипа и интерфейса до работающего сайта для бизнеса.'],
-]
+  [PanelTop, 'Сайты и лендинги', 'От 20 000 ₽', 'Структура, дизайн, адаптация под телефон и публикация сайта.'],
+  [Database, 'Сайт + CRM', 'От 50 000 ₽', 'Личные кабинеты, заявки, процессы и рабочее пространство сотрудников.'],
+  [Bot, 'AI-агенты', 'По задаче', 'Ответы клиентам, база знаний, сбор заявок и передача диалога сотруднику.'],
+  [Workflow, 'Автоматизация бизнеса', 'От 19 900 ₽', 'Связываю CRM, таблицы, почту и Telegram. Убираю повторяющиеся действия.'],
+  [Send, 'Telegram-боты', 'От 15 000 ₽', 'Консультации, запись, анкеты, уведомления и интеграции с CRM.'],
+  [PenTool, 'Дизайн и разработка', 'По задаче', 'От прототипа и интерфейса до работающего сайта для бизнеса.'],
+] as const
 const serviceProjects: Record<string, string[]> = {
   'Сайты и лендинги': ['dentaline', 'north-barber', 'autotech-service', 'forma-home'],
   'Сайт + CRM': ['autohub'],
@@ -25,7 +25,12 @@ const navigation = [
 const landingIds = new Set(['dentaline', 'north-barber', 'autotech-service', 'forma-home'])
 const lumiProject = projects.find(project => project.id === 'ai-receptionist')
 
-export function MobilePortfolio({ staticOnly = false }: { staticOnly?: boolean }) {
+export function MobilePortfolio({ staticOnly = false, desktop = false, originalHero, onEnterStudio }: {
+  staticOnly?: boolean
+  desktop?: boolean
+  originalHero?: HTMLElement
+  onEnterStudio?: () => void
+}) {
   const [filter, setFilter] = useState('Все')
   const [active, setActive] = useState('')
   const [opened, setOpened] = useState<Project | 'studio' | null>(null)
@@ -33,6 +38,48 @@ export function MobilePortfolio({ staticOnly = false }: { staticOnly?: boolean }
   const dialog = useRef<HTMLDialogElement>(null)
   const page = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
+  const heroSlot = useRef<HTMLDivElement>(null)
+  const sectionNavigation = desktop ? navigation.filter(item => item.id !== 'about') : navigation
+
+  useEffect(() => {
+    if (!desktop || !originalHero || !heroSlot.current) return
+    heroSlot.current.appendChild(originalHero)
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const frame = heroSlot.current
+    const move = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return
+      const bounds = frame.getBoundingClientRect()
+      const x = (event.clientX - bounds.left) / bounds.width - .5
+      const y = (event.clientY - bounds.top) / bounds.height - .5
+      frame.style.setProperty('--hero-shift-x', `${-x * 9}px`)
+      frame.style.setProperty('--hero-shift-y', `${-y * 7}px`)
+    }
+    const reset = () => {
+      frame.style.setProperty('--hero-shift-x', '0px')
+      frame.style.setProperty('--hero-shift-y', '0px')
+    }
+    frame.addEventListener('pointermove', move, { passive: true })
+    frame.addEventListener('pointerleave', reset)
+    return () => {
+      frame.removeEventListener('pointermove', move)
+      frame.removeEventListener('pointerleave', reset)
+      reset()
+    }
+  }, [desktop, originalHero])
+
+  useEffect(() => {
+    if (!desktop) return
+    const navigate = () => {
+      const hash = location.hash
+      const section = hash.includes('contact') ? 'contact'
+        : /offer|wall-video|wall-films|passage|services/.test(hash) ? 'services'
+        : /chapter-(?!overview|contact)|mobile-projects|#projects/.test(hash) ? 'projects' : 'home'
+      page.current?.querySelector(`#mobile-${section}`)?.scrollIntoView({ behavior: 'instant' })
+    }
+    navigate()
+    window.addEventListener('hashchange', navigate)
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [desktop])
 
   useEffect(() => {
     const root = page.current
@@ -55,14 +102,14 @@ export function MobilePortfolio({ staticOnly = false }: { staticOnly?: boolean }
     if (!root) return
     const update = () => {
       let section = ''
-      for (const { id } of navigation) {
+      for (const { id } of sectionNavigation) {
         if ((root.querySelector(`#mobile-${id}`)?.getBoundingClientRect().top ?? Infinity) < innerHeight * .45) section = id
       }
       setActive(section)
     }
     root.addEventListener('scroll', update, { passive: true })
     return () => root.removeEventListener('scroll', update)
-  }, [])
+  }, [desktop])
 
   useEffect(() => {
     if (!opened) return
@@ -85,13 +132,20 @@ export function MobilePortfolio({ staticOnly = false }: { staticOnly?: boolean }
   const shown = projects.filter(project => filter === 'Все' || (filter === 'Сайты' ? landingIds.has(project.id) : !landingIds.has(project.id)))
   const openStudio = () => { setStudioLoaded(false); setOpened('studio') }
 
-  return <div className="mobile-site" ref={page}>
+  return <div className={`mobile-site${desktop ? ' desktop-flat' : ''}`} ref={page}>
     <header className="m-header">
       <a href="#mobile-home" onClick={event => { event.preventDefault(); jump('home') }} className="m-brand"><span className="m-brand-symbol" aria-hidden="true">и</span><span>Илья<span className="m-brand-sub">Веб-разработчик</span></span></a>
+      {desktop && <nav className="d-header-nav" aria-label="Разделы сайта">{sectionNavigation.map(({id,label}) => <a key={id} href={`#mobile-${id}`} onClick={event => {event.preventDefault();jump(id)}} aria-current={active === id ? 'location' : undefined}>{label}</a>)}</nav>}
       <a className="m-header-contact" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Написать <ArrowUpRight size={17} /></a>
     </header>
     <main>
-      <section id="mobile-home" className="m-hero">
+      {desktop && originalHero ? <div id="mobile-home" className="d-original-hero" ref={heroSlot} onClick={event => {
+        const anchor = (event.target as HTMLElement).closest<HTMLAnchorElement>('a[data-jump]')
+        if (!anchor) return
+        event.preventDefault()
+        event.stopPropagation()
+        jump(anchor.dataset.jump === 'contact' ? 'contact' : 'projects')
+      }}/> : <section id="mobile-home" className="m-hero">
         <div className="m-intro"><p className="m-kicker">Сайты · CRM · AI</p><h1>Веб-сервисы<br/>для бизнеса</h1><p className="m-lead">От первого экрана до работающего продукта. Проектирую, разрабатываю и подключаю интеграции.</p>
           <a className="m-primary" href="#mobile-projects" onClick={event => { event.preventDefault(); jump('projects') }}>Посмотреть проекты <ArrowUpRight size={20} /></a>
         </div>
@@ -99,7 +153,7 @@ export function MobilePortfolio({ staticOnly = false }: { staticOnly?: boolean }
           <img src={`${assets}apple-media/studio-palette-mobile.webp`} alt="Проекты на ноутбуках и телефонах в 3D-студии" loading={staticOnly ? 'lazy' : undefined} fetchPriority={staticOnly ? undefined : 'high'} width="900" height="1200" />
           {!staticOnly && <button onClick={openStudio} className="m-studio-button"><Box size={20} /><span>Зайти в 3D-студию<small>Интерактивная прогулка по проектам</small></span><ArrowUpRight size={20} /></button>}
         </div>
-      </section>
+      </section>}
       <section id="mobile-projects" className="m-section">
         <div className="m-section-heading"><h2>Проекты</h2><span>{projects.length} примеров</span></div>
         <p className="m-section-intro">Посмотрите, как может работать ваш будущий сайт или сервис.</p>
@@ -115,23 +169,24 @@ export function MobilePortfolio({ staticOnly = false }: { staticOnly?: boolean }
       </section>
       <section id="mobile-services" className="m-section m-services">
         <h2>Услуги и цены</h2><p className="m-section-intro">Выберите задачу — расскажу, что потребуется для запуска.</p>
-        {services.map(([name, price, description]) => <details className="m-service" key={name}><summary><span><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20}/></summary><p>{description}</p>{!staticOnly && (serviceProjects[name] || []).map(id => { const project = projects.find(item => item.id === id); return project && <button key={id} className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(project)}>Посмотреть проект {project.title} <ArrowUpRight size={18}/></button> })}{!staticOnly && name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
+        {services.map(([Icon, name, price, description]) => <details className="m-service" key={name}><summary><span className="m-service-glyph" aria-hidden="true"><Icon size={20}/></span><span className="m-service-label"><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20} aria-hidden="true"/></summary><p>{description}</p>{!staticOnly && (serviceProjects[name] || []).map(id => { const project = projects.find(item => item.id === id); return project && <button key={id} className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(project)}>Посмотреть проект {project.title} <ArrowUpRight size={18}/></button> })}{!staticOnly && name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
         <p className="m-price-note">Итоговая стоимость зависит от объёма работ и интеграций. Уточню её после обсуждения задачи.</p>
       </section>
-      <section id="mobile-about" className="m-section m-about"><p className="m-kicker">Обо мне</p><h2>Илья —<br/>веб-разработчик</h2><p>Разрабатываю сайты, Web App, CRM, SaaS, AI-агентов и Telegram-ботов под ключ. Помогаю превратить задачу бизнеса в работающий цифровой продукт.</p><div className="m-stack">{['React', 'TypeScript', 'Python', 'FastAPI', 'PostgreSQL', 'AI'].map(item => <span key={item}>{item}</span>)}</div></section>
+      {!desktop && <section id="mobile-about" className="m-section m-about"><p className="m-kicker">Обо мне</p><h2>Илья —<br/>веб-разработчик</h2><p>Разрабатываю сайты, Web App, CRM, SaaS, AI-агентов и Telegram-ботов под ключ. Помогаю превратить задачу бизнеса в работающий цифровой продукт.</p><div className="m-stack">{['React', 'TypeScript', 'Python', 'FastAPI', 'PostgreSQL', 'AI'].map(item => <span key={item}>{item}</span>)}</div></section>}
       <section id="mobile-contact" className="m-section m-contact"><p className="m-kicker">Связаться</p><h2>Расскажите<br/>о вашей задаче</h2><p>Пришлите описание или пример. Обсудим решение, сроки и стоимость.</p><a className="m-primary" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Написать в Telegram <Send size={20}/></a><span className="m-contact-handle">{contact.telegramLabel}</span></section>
       <footer className="m-footer">Илья / Web Developer <a href="#mobile-home" onClick={event => { event.preventDefault(); jump('home') }}>Наверх ↑</a></footer>
     </main>
-    <nav className="m-bottom-nav" aria-label="Разделы портфолио">{navigation.map(({ id, label, Icon }) => <a key={id} href={`#mobile-${id}`} onClick={event => { event.preventDefault(); jump(id) }} aria-current={active === id ? 'location' : undefined}><Icon size={21}/><span>{label}</span></a>)}</nav>
+    <nav className="m-bottom-nav" aria-label="Разделы портфолио">{sectionNavigation.map(({ id, label, Icon }) => <a key={id} href={`#mobile-${id}`} onClick={event => { event.preventDefault(); jump(id) }} aria-current={active === id ? 'location' : undefined}><Icon size={21}/><span>{label}</span></a>)}</nav>
+    {desktop && <button className="d-return-studio" onClick={onEnterStudio}><Box size={18}/>Включить 3D</button>}
     <dialog ref={dialog} className={`m-dialog ${opened === 'studio' ? 'm-dialog-studio' : ''}`} onCancel={() => setOpened(null)} aria-label={opened === 'studio' ? '3D-студия' : opened?.title || 'Проект'}>
       <div className="m-dialog-bar"><button autoFocus onClick={() => setOpened(null)}><ArrowLeft size={20}/> К портфолио</button><span>{opened === 'studio' ? '3D-студия' : 'Пример проекта'}</span></div>
-      {opened === 'studio' ? <div className="m-studio-frame">{!studioLoaded && <p className="m-frame-loading" role="status">Открываем студию…</p>}<iframe title="Интерактивная 3D-студия" src={`${assets}index.html?panels=2&v=studio-retry-4#studio`} onLoad={() => setStudioLoaded(true)}/></div> : opened && <article className="m-project-detail">
+      {opened === 'studio' ? <div className="m-studio-frame">{!studioLoaded && <p className="m-frame-loading" role="status">Открываем студию…</p>}<iframe title="Интерактивная 3D-студия" src={`${assets}index.html?panels=2&v=studio-retry-4&ui=light-glass-3#studio`} onLoad={() => setStudioLoaded(true)}/></div> : opened && <article className="m-project-detail">
         <h2>{opened.title}</h2><p>{opened.description}</p><img src={opened.image} alt={`Главный экран ${opened.title}`} /><ul>{opened.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
-        <a className="m-primary" href={opened.url} target="_blank" rel="noopener noreferrer">Открыть демо <ArrowUpRight size={20}/></a>
+        <a className="m-project-demo" href={opened.url} target="_blank" rel="noopener noreferrer">Открыть демо <span className="m-project-action-icon" aria-hidden="true"><ArrowUpRight size={17}/></span></a>
         {opened.coldStart && <p className="m-price-note">Первый запуск демо может занять до минуты.</p>}
         {!!opened.accounts?.length && <details className="m-demo-access"><summary>Доступы для демо <ChevronDown size={18}/></summary>{opened.accounts.map(account => <div key={account.role}><strong>{account.role}</strong><p>Логин: <code>{account.email || account.login}</code></p><p>Пароль: <code>{account.password}</code></p></div>)}</details>}
         {(opened.gallery || []).filter(src => src !== opened.image).map((src, index) => <img key={src} src={src} alt={`${opened.title}: экран ${index + 2}`} loading="lazy"/>)}
-        <a className="m-detail-contact" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Хочу обсудить похожий проект <ArrowUpRight size={18}/></a>
+        <a className="m-detail-contact" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Хочу обсудить похожий проект <span className="m-project-action-icon" aria-hidden="true"><ArrowUpRight size={17}/></span></a>
       </article>}
     </dialog>
   </div>

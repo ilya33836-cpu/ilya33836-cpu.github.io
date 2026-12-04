@@ -7,7 +7,6 @@ const aliases: Record<string, string> = {
   '#projects': '#chapter-builder',
   '#services': '#offer-web',
   '#contact': '#chapter-contact',
-  '#about': '#wall-team',
 }
 let frame: HTMLIFrameElement | undefined
 let unmountMobile: (() => void) | undefined
@@ -40,7 +39,7 @@ async function showPortfolio() {
   frame = document.createElement('iframe')
   frame.className = 'desktop-studio'
   frame.title = 'Илья — интерактивное портфолио: проекты, услуги и контакты'
-  frame.src = `${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=studio-retry-4#studio`
+  frame.src = `${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=studio-retry-4&ui=mobile-match-1#studio`
   root.replaceChildren(frame)
 }
 

@@ -243,3 +243,47 @@
   .offer-heading .offer-contact { margin-top: -7px; }
   :is(.primary-action, .case-launch) { font-size: 12px; }
 }
+
+.case-launch.case-action {
+  box-sizing: border-box;
+  min-height: 48px;
+  max-width: 100%;
+  gap: 12px;
+  padding: 5px 7px 5px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: #233e36;
+  box-shadow: none;
+  text-align: start;
+  white-space: normal;
+}
+.case-launch.case-action--demo {
+  border-color: #132f2a;
+  background: #132f2a;
+  color: #fff;
+}
+.case-action-icon {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.case-action--demo .case-action-icon {
+  background: #c9efda;
+  color: #132f2a;
+}
+.case-action-icon::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.45' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12 12 4M6 4h6v6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.case-launch.case-action:hover { background: #25473a10; }
+.case-launch.case-action--demo:hover { background: #235147; border-color: #235147; }
+.case-launch.case-action:focus-visible { outline: 2px solid #206256; outline-offset: 3px; }
+@media (forced-colors: active) {
+  .case-action-icon::before { background: ButtonText; forced-color-adjust: none; }
+}
