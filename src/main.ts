@@ -39,7 +39,7 @@ async function showPortfolio() {
   frame = document.createElement('iframe')
   frame.className = 'desktop-studio'
   frame.title = 'Илья — интерактивное портфолио: проекты, услуги и контакты'
-  frame.src = `${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=studio-retry-4&ui=studio-smooth-cache-3#studio`
+  frame.src = `${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=studio-retry-4&ui=studio-screen-gpu-4#studio`
   root.replaceChildren(frame)
 }
 
