@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUpRight, ArrowLeft, Box, Grid2X2, List, UserRound, Send, ChevronDown, PanelTop, Database, Bot, Workflow, PenTool } from 'lucide-react'
+import { ArrowUpRight, ArrowLeft, Box, Grid2X2, List, Send, ChevronDown, PanelTop, Database, Bot, Workflow, PenTool } from 'lucide-react'
 import { projects, type Project } from '../data/projects'
 import { contact } from '../data/site'
 
@@ -19,7 +19,6 @@ const serviceProjects: Record<string, string[]> = {
 const navigation = [
   { id: 'projects', label: 'Проекты', Icon: Grid2X2 },
   { id: 'services', label: 'Услуги', Icon: List },
-  { id: 'about', label: 'Обо мне', Icon: UserRound },
   { id: 'contact', label: 'Связаться', Icon: Send },
 ]
 const landingIds = new Set(['dentaline', 'north-barber', 'autotech-service', 'forma-home'])
@@ -39,7 +38,7 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
   const page = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const heroSlot = useRef<HTMLDivElement>(null)
-  const sectionNavigation = desktop ? navigation.filter(item => item.id !== 'about') : navigation
+  const sectionNavigation = navigation
 
   useEffect(() => {
     if (!desktop || !originalHero || !heroSlot.current) return
@@ -172,7 +171,6 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
         {services.map(([Icon, name, price, description]) => <details className="m-service" key={name}><summary><span className="m-service-glyph" aria-hidden="true"><Icon size={20}/></span><span className="m-service-label"><strong>{name}</strong><small>{price}</small></span><ChevronDown size={20} aria-hidden="true"/></summary><p>{description}</p>{!staticOnly && (serviceProjects[name] || []).map(id => { const project = projects.find(item => item.id === id); return project && <button key={id} className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(project)}>Посмотреть проект {project.title} <ArrowUpRight size={18}/></button> })}{!staticOnly && name === 'Автоматизация бизнеса' && lumiProject && <button className="m-service-project" aria-haspopup="dialog" onClick={() => setOpened(lumiProject)}>Посмотреть проект LUMI AI <ArrowUpRight size={18}/></button>}<a href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Обсудить задачу <ArrowUpRight size={18}/></a></details>)}
         <p className="m-price-note">Итоговая стоимость зависит от объёма работ и интеграций. Уточню её после обсуждения задачи.</p>
       </section>
-      {!desktop && <section id="mobile-about" className="m-section m-about"><p className="m-kicker">Обо мне</p><h2>Илья —<br/>веб-разработчик</h2><p>Разрабатываю сайты, Web App, CRM, SaaS, AI-агентов и Telegram-ботов под ключ. Помогаю превратить задачу бизнеса в работающий цифровой продукт.</p><div className="m-stack">{['React', 'TypeScript', 'Python', 'FastAPI', 'PostgreSQL', 'AI'].map(item => <span key={item}>{item}</span>)}</div></section>}
       <section id="mobile-contact" className="m-section m-contact"><p className="m-kicker">Связаться</p><h2>Расскажите<br/>о вашей задаче</h2><p>Пришлите описание или пример. Обсудим решение, сроки и стоимость.</p><a className="m-primary" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">Написать в Telegram <Send size={20}/></a><span className="m-contact-handle">{contact.telegramLabel}</span></section>
       <footer className="m-footer">Илья / Web Developer <a href="#mobile-home" onClick={event => { event.preventDefault(); jump('home') }}>Наверх ↑</a></footer>
     </main>

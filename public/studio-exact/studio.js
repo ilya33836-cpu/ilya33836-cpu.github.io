@@ -42,6 +42,8 @@ for (const type of ['pointerup', 'pointercancel', 'pointerleave']) {
   });
 }
 const teamLink = contactCopy.querySelector('.wall-team-link');
+if (teamLink) teamLink.style.display = 'none';
+document.querySelectorAll('[data-jump="wall-team"]').forEach(link => link.remove());
 const reelIndices = corridorSigns.flatMap((sign, index) => sign.hasAttribute('data-reel') ? [index] : []);
 const headerLinks = new Map([...document.querySelectorAll('.header [data-jump]')].map(link => [link.dataset.jump, link]));
 const routeButtons = [...chapterNav.querySelectorAll('[data-jump]')];
@@ -150,7 +152,7 @@ const wallStops = Object.fromEntries(corridorSigns.map((sign, index) => [
 ]));
 const videoWallStart = (wallStops['offer-updates'] + wallStops['wall-video']) / 2;
 const chapterStops = { ...deskStops, passage: GALLERY_OVERVIEW, ...wallStops, 'wall-team': 1, contact: 1 };
-const sectionLinks = { services: 'offer-web', videos: 'wall-video', about: 'wall-team' };
+const sectionLinks = { services: 'offer-web', videos: 'wall-video' };
 const deskCopyEnd = DESK_ROUTE_END * .90;
 corridorSignLayer.style.setProperty('--panel-width', `${PANEL_WIDTH}px`);
 corridorSignLayer.style.setProperty('--panel-height', `${PANEL_HEIGHT}px`);
