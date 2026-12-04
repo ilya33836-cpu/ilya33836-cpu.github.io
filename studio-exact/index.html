@@ -1759,9 +1759,8 @@ body.is-static .chapter-nav [data-jump="contact"] { display: none; }
 }
 .scene-ready .chapter-intro #intro-title::before { content: none; }
 @media (min-width: 761px) {
-  .scene-ready[data-scene-chapter="overview"] .scene-vignette {
-    background: radial-gradient(ellipse 46% 53% at 9% 58%,
-      #f5f8fbf3 0%, #f5f8fbe8 30%, #f5f8fbd2 49%, #f5f8fb91 65%, #f5f8fb32 82%, transparent 100%);
+  .scene-ready:is([data-scene-chapter="overview"], :not([data-scene-chapter])) .scene-vignette {
+    background: none;
   }
   body.scene-ready.is-project .scene-vignette {
     right: auto;
@@ -1784,6 +1783,9 @@ body.is-static .chapter-nav [data-jump="contact"] { display: none; }
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, #f3f6fad9 0%, #f3f6fa6b 28%, transparent 57%);
+}
+@media (min-width: 761px) {
+  .chapter-intro .intro-fallback::after { content: none; }
 }
 .scene-ready .chapter-intro { min-height: 0; }
 
