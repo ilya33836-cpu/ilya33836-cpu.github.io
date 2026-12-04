@@ -506,6 +506,7 @@ async function showScene() {
       }
       if (entryBoot?.active) body.classList.remove('scene-starting');
       entryBoot?.finish('scene');
+      engine.startDetails();
       performance.mark('studio-scene-ready');
       if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
       if (innerWidth > 760 && 'requestIdleCallback' in window) {
@@ -944,7 +945,7 @@ async function createStudio() {
   const loader = new THREE.TextureLoader();
   const pendingTextures = [];
   const hiddenPosters = [];
-  const firstViewScreens = new Set(['builder', 'fitness', 'learning', 'medical', location.hash.replace(/^#chapter-/, '')]);
+  const firstViewScreens = new Set(['builder', 'fitness', 'learning', 'medical', 'messenger', 'analytics', 'community', 'knowledge', location.hash.replace(/^#chapter-/, '')]);
   const stations={};
   const screens=[];
   function fitScreenTexture(texture,screen) {
@@ -963,7 +964,7 @@ async function createStudio() {
     texture.offset.set((1-texture.repeat.x)/2,(1-texture.repeat.y)/2);
   }
   function imageScreen(file,width,height,radius,parent,position,id,geometry) {
-    const material=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+    const material=new THREE.MeshBasicMaterial({color:0x172b32,toneMapped:false});
     const screen=mesh(geometry ?? roundedPlane(width,height,radius),material,parent,position);
     screen.userData.case=id;
     screen.userData.width=width;
@@ -977,6 +978,7 @@ async function createStudio() {
       fitScreenTexture(texture, screen);
       screen.userData.imageTexture = texture;
       if (!material.map?.isVideoTexture) {
+        material.color.set(0xffffff);
         material.map = texture;
         material.needsUpdate = true;
       }
@@ -1616,6 +1618,14 @@ async function createStudio() {
 
   let detailChapter;
   let windowOptics;
+  let motionPixelRatio = 1.65;
+  let slowFrames = 0;
+  let lastWindowFrame = 0;
+  function applyRenderResolution(ratio) {
+    if (Math.abs(renderer.getPixelRatio() - ratio) < .01) return;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(stageWidth, stageHeight, false);
+  }
   function renderFrame(time) {
     frame = 0;
     if (!visible || document.hidden || staticView) return;
@@ -1630,6 +1640,15 @@ async function createStudio() {
       if (!saveData && stations[detailChapter]) stations[detailChapter].screen.userData.loadOriginal().then(requestFrame);
     }
     const gazeMoving = settleGaze(elapsed);
+    const moving = currentProgress !== targetProgress || gazeMoving;
+    if (moving && lastTime && inkElapsed > .038) slowFrames++;
+    else slowFrames = Math.max(0, slowFrames - 1);
+    if (slowFrames >= 6) {
+      motionPixelRatio = Math.max(.8, motionPixelRatio * .8);
+      slowFrames = 0;
+    }
+    const fullRatio = Math.min(devicePixelRatio || 1, compact() ? (innerWidth <= 480 ? 2 : 1.75) : 1.65);
+    applyRenderResolution(moving ? Math.min(fullRatio, motionPixelRatio) : fullRatio);
     const cameraMoved = applyCamera(currentProgress);
     const contactKeyMoving = animateContactKey(elapsed);
     const standsMoved = updateStandPoses(currentProgress);
@@ -1656,7 +1675,10 @@ async function createStudio() {
       positionContact();
       projectContactLinks = false;
     }
-    windowOptics?.update(camera,stageWidth,stageHeight,compact());
+    if (!moving || time - lastWindowFrame > 50) {
+      windowOptics?.update(camera,stageWidth,stageHeight,compact());
+      lastWindowFrame = time;
+    }
     renderer.render(scene, camera);
     resolveFirstFrame?.();
     resolveFirstFrame = undefined;
@@ -1832,9 +1854,8 @@ async function createStudio() {
   const courtyard=scene.getObjectByName('Courtyard backplate beyond window recess');
   try {
     const bakedReflection = await reflection;
-    scene.environment = bakedReflection ?? captureOfficeReflections({
-      THREE, renderer, scene, table, courtyard, size: innerWidth <= 760 ? 64 : 128,
-    }).texture;
+    if (!bakedReflection) throw new Error('Baked reflection unavailable');
+    scene.environment = bakedReflection;
     scene.environmentIntensity=1.25;
   } catch(error) {
     console.warn('Architectural reflection capture unavailable; using the studio environment.',error);
@@ -1857,6 +1878,9 @@ async function createStudio() {
   scene.matrixWorldAutoUpdate = false;
   courtyardScene.updateMatrixWorld(true);
   courtyardScene.matrixWorldAutoUpdate = false;
+  // Screens are essential first-frame content. Load their small posters before
+  // dismissing the loader; room scans start only after that frame is visible.
+  await pendingPostersReady;
   windowOptics.pane.visible = true;
   await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(courtyardScene, camera)]);
   windowOptics.pane.visible = false;
@@ -1886,6 +1910,10 @@ async function createStudio() {
   else setTimeout(loadHiddenPosters, 0);
   return {
     firstFrame,
+    startDetails() {
+      officeSurfaces.startDetails();
+      void officeSurfaces.ready.then(() => { renderer.shadowMap.needsUpdate = true; requestFrame(); });
+    },
     renderNow() {
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
       renderFrame(performance.now());

@@ -71,6 +71,8 @@ function createStartupTextureLoader(THREE) {
 
 // Material detail belongs to the physical office; product screens keep their original pixels.
 export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { loadScans = typeof document !== 'undefined' } = {}) {
+  let startDetails;
+  const detailsAllowed = new Promise(resolve => { startDetails = resolve; });
   const pixelCache = new Map();
   function texture(kind, channel, size) {
     const key = `${kind}/${size}/${channel}`;
@@ -120,6 +122,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
         const canvas = target?.image;
         const context = canvas?.getContext?.('2d');
         if (!context) continue;
+        target.dispose();
         canvas.width = size;
         canvas.height = size;
         const image = context.createImageData(size, size);
@@ -147,6 +150,9 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
   }
   function copyTextureImage(target, source) {
     if (!target || !source) return;
+    // WebGL texture storage cannot be resized in place. Keep the shared JS
+    // texture but release its old GPU allocation before installing new pixels.
+    target.dispose();
     target.image = source.image;
     target.colorSpace = source.colorSpace;
     target.wrapS = source.wrapS;
@@ -191,7 +197,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     // out and recomputing the same work on the UI thread.
     proceduralReady = typeof Worker === 'undefined'
       ? Promise.resolve()
-      : generateInBackground(detailJobs).then(refine).catch(error => {
+      : detailsAllowed.then(() => generateInBackground(detailJobs)).then(refine).catch(error => {
         console.warn('Using lightweight office material maps:', error);
       });
   } else {
@@ -211,7 +217,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     texture.anisotropy = Math.min(12, maxAnisotropy);
     return texture;
   }
-  const ready = loadScans ? Promise.all(scannedKinds.map(async kind => {
+  const ready = loadScans ? detailsAllowed.then(() => Promise.all(scannedKinds.map(async kind => {
     try {
       const results = await Promise.allSettled(['color','normal','roughness'].map(async channel => {
         const suffix = channel === 'color' && compactScans ? '-1k' : '';
@@ -233,7 +239,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       loadErrors.push(kind);
       console.warn(`Office material fallback: ${kind}`,error);
     }
-  })).then(() => {
+  }))).then(() => {
     // Flat-woven flooring shares the textile scan, with its own scale and tint.
     if (maps.fabric.scanned) {
       for (const channel of ['color', 'normal', 'roughness']) {
@@ -302,7 +308,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     if (world) worldUV(material, tile, kind);
     return material;
   }
-  return { maps, finish, ready, loadErrors };
+  return { maps, finish, ready, loadErrors, startDetails };
 }
 
 export function createRoomMaterials(THREE, textureCanvas, dimensions, maxAnisotropy, surfaces) {
