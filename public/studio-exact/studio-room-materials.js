@@ -106,7 +106,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       let worker;
       try { worker = new Worker(new URL('./studio-material-worker.js?v=startup-1', import.meta.url), { type: 'module' }); }
       catch (error) { reject(error); return; }
-      const timer = setTimeout(() => { worker.terminate(); reject(new Error('Material worker timeout')); }, 1800);
+      const timer = setTimeout(() => { worker.terminate(); reject(new Error('Material worker timeout')); }, 15000);
       const settle = (callback, value) => { clearTimeout(timer); worker.terminate(); callback(value); };
       worker.onmessage = event => settle(resolve, event.data);
       worker.onerror = event => { event.preventDefault(); settle(reject, new Error(event.message)); };
@@ -117,30 +117,16 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
   const loadTexture = loadScans ? createStartupTextureLoader(THREE) : null;
   let proceduralReady;
   if (loadScans) {
-    proceduralReady = Promise.all(plan.map(async ({ kind, size, channels }) => {
-      if (scannedKinds.includes(kind)) {
-        install([{ kind, size, pixels: officePixels(kind, size, channels) }]);
-        return;
-      }
-      const results = await Promise.allSettled(channels.map(async channel => {
-        const file = new URL(`./apple-media/generated/${kind}-${channel}.png?v=1`, import.meta.url);
-        const map = await loadTexture(file);
-        map.name = `Office ${kind} ${channel}`;
-        map.colorSpace = channel === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        map.wrapS = map.wrapT = THREE.RepeatWrapping;
-        map.anisotropy = Math.min(12, maxAnisotropy);
-        maps[kind][channel] = map;
-      }));
-      const missing = channels.filter((_, index) => results[index].status === 'rejected');
-      if (missing.length) return { kind, size, channels: missing };
-    })).then(async jobs => {
-      const missing = jobs.filter(Boolean);
-      if (!missing.length) return;
-      // Only missing maps are rebuilt. Each uses the same dimensions and pixels.
-      const results = typeof Worker === 'undefined' ? generate(missing) :
-        await generateInBackground(missing).catch(() => generate(missing));
-      install(results);
-    });
+    const placeholders = plan.filter(job => scannedKinds.includes(job.kind))
+    install(generate(placeholders));
+    const detailJobs = plan.filter(job => !scannedKinds.includes(job.kind));
+    // These are the exact pixels used to produce the original PNGs. Generate
+    // them once in a worker instead of downloading 24 detail maps or timing
+    // out and recomputing the same work on the UI thread.
+    proceduralReady = (typeof Worker === 'undefined'
+      ? Promise.resolve(generate(detailJobs))
+      : generateInBackground(detailJobs).catch(() => generate(detailJobs)))
+      .then(install);
   } else {
     install(generate());
     proceduralReady = Promise.resolve();

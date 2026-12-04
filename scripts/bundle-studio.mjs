@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
@@ -33,25 +33,29 @@ const partSize = 12 * 1024;
 const sizes = [];
 
 // Pack the original encoded images without resampling or recompression. Six
-// early downloads replace dozens of serial image requests at the 42% stage.
+// cached packs replace the serial image queue at the 42% stage.
 const textureDir = join(studioDir, 'texture-packs');
 await mkdir(textureDir, { recursive: true });
 async function packTextures(name, files) {
   const contents = await Promise.all(files.map(file => readFile(join(studioDir, 'apple-media', file))));
   const bytes = Buffer.concat(contents);
   const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
-  const url = `texture-packs/${name}-${hash}.bin`;
-  await writeFile(join(studioDir, url), bytes);
-  return { url, files: files.map((path, index) => ({ path, size: contents[index].length })) };
+  const directory = `texture-packs/${name}-${hash}`;
+  await mkdir(join(studioDir, directory), { recursive: true });
+  const parts = [];
+  for (let offset = 0; offset < bytes.length; offset += 24 * 1024) {
+    const chunk = bytes.subarray(offset, offset + 24 * 1024);
+    await writeFile(join(studioDir, directory, `part-${parts.length}.bin`), chunk);
+    parts.push(chunk.length);
+  }
+  return { url: directory, parts, files: files.map((path, index) => ({ path, size: contents[index].length })) };
 }
-const generated = await packTextures('detail', (await readdir(join(studioDir, 'apple-media/generated')))
-  .filter(file => file.endsWith('.png')).sort().map(file => `generated/${file}`));
 const scanKinds = ['oak', 'oakFloor', 'fabric', 'plaster', 'stone'];
 const [desktopScans, compactScans] = await Promise.all([false, true].map(compact =>
   Promise.all(scanKinds.map(kind => packTextures(`${kind}-${compact ? 'compact' : 'full'}`,
     ['color', 'normal', 'roughness'].map(channel =>
       `materials/${kind}-${channel}${compact && channel === 'color' ? '-1k' : ''}.webp`))))));
-const texturePacks = { desktop: [...desktopScans, generated], compact: [...compactScans, generated] };
+const texturePacks = { desktop: desktopScans, compact: compactScans };
 
 await mkdir(join(studioDir, partDirectory), { recursive: true });
 const writes = [writeFile(join(studioDir, 'studio-start.js'), moduleCode)];

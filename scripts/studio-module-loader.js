@@ -3,27 +3,56 @@ async function loadStudio({ entry, partDirectory, sizes, sha256, texturePacks })
   const controller = new AbortController();
   const { signal } = controller;
 
-  // Start original room images while the runtime module is still downloading.
-  // Failed packs keep the existing individual-image recovery path available.
-  if (texturePacks) {
+  function preloadTexturePacks() {
+    if (!texturePacks) return;
     const files = new Map();
     const selected = matchMedia('(max-width: 760px)').matches ? texturePacks.compact : texturePacks.desktop;
+    const cache = window.caches?.open('portfolio-room-textures').catch(() => undefined);
+    const queue = [];
+    let active = 0;
+    function drain() {
+      while (active < 8 && queue.length) {
+        const { run, resolve, reject } = queue.shift();
+        active++;
+        run().then(resolve, reject).finally(() => { active--; drain(); });
+      }
+    }
+    const schedule = run => new Promise((resolve, reject) => {
+      queue.push({ run, resolve, reject });
+      queueMicrotask(drain);
+    });
+    async function readChunk(pack, index) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const response = await fetch(new URL(`${pack.url}/part-${index}.bin`, document.baseURI), {
+            signal: AbortSignal.timeout(3800), cache: attempt ? 'reload' : 'default',
+          });
+          if (!response.ok) throw new Error(`Material chunk returned ${response.status}`);
+          const bytes = await response.arrayBuffer();
+          if (bytes.byteLength !== pack.parts[index]) throw new Error('Incomplete material chunk');
+          return bytes;
+        } catch (error) { if (attempt === 2) throw error; }
+      }
+    }
     selected.forEach(pack => {
-      const packed = fetch(new URL(pack.url, document.baseURI), {
-        signal: AbortSignal.timeout(12000), priority: 'high',
-      }).then(async response => {
-        if (!response.ok) throw new Error(`Material pack returned ${response.status}`);
-        const bytes = await response.arrayBuffer();
+      const packed = (async () => {
+        const storage = await cache;
+        const key = new URL(pack.url, document.baseURI);
+        const saved = await storage?.match(key).catch(() => undefined);
         const expected = pack.files.reduce((sum, file) => sum + file.size, 0);
-        if (bytes.byteLength !== expected) throw new Error('Incomplete material pack');
+        let bytes = saved ? await saved.arrayBuffer() : undefined;
+        if (bytes?.byteLength !== expected) {
+          const chunks = await Promise.all(pack.parts.map((_, index) => schedule(() => readChunk(pack, index))));
+          bytes = await new Blob(chunks).arrayBuffer();
+          // Persist original bytes for subsequent visits; never block first frame on disk writes.
+          void storage?.put(key, new Response(bytes)).catch(() => {});
+        }
         let offset = 0;
         return new Map(pack.files.map(file => {
-          const blob = new Blob([bytes.slice(offset, offset += file.size)], {
-            type: file.path.endsWith('.png') ? 'image/png' : 'image/webp',
-          });
+          const blob = new Blob([bytes.slice(offset, offset += file.size)], { type: 'image/webp' });
           return [file.path, URL.createObjectURL(blob)];
         }));
-      }).catch(() => undefined);
+      })().catch(() => undefined);
       pack.files.forEach(file => files.set(file.path, packed.then(images => images?.get(file.path))));
     });
     window.studioTexturePacks = {
@@ -144,6 +173,7 @@ async function loadStudio({ entry, partDirectory, sizes, sha256, texturePacks })
     }
     clearTimeout(deadline);
     controller.abort();
+    preloadTexturePacks();
     await module.startStudio();
   } catch (error) {
     boot.fail(error);
