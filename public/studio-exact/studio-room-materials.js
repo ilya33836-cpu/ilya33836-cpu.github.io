@@ -5,7 +5,9 @@ function createStartupTextureLoader(THREE) {
   const cache = window.caches?.open('portfolio-room-images-v1').catch(() => undefined);
   const queue = [];
   const downloads = new Map();
-  const deadline = performance.now() + 5500;
+  // These assets are a background quality upgrade now, so give slow connections
+  // time to deliver the original scans without holding up the first 3D frame.
+  const deadline = performance.now() + 20000;
   let active = 0;
   let finished = 0;
   async function download(url) {
@@ -38,6 +40,9 @@ function createStartupTextureLoader(THREE) {
       // Start every scan download as soon as the scene requests it. Keep the
       // decode queue bounded so the parallel network work does not spike RAM.
       image = download(url);
+      // Some queued decodes may wait while their background download fails.
+      // Mark that rejection handled immediately; the queue still receives it.
+      void image.catch(() => {});
       downloads.set(key, image);
     }
     return new Promise((resolve, reject) => {
