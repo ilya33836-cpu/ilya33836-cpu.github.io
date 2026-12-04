@@ -79,9 +79,6 @@ body.desktop-flat-active > :is(.header, main, .chapter-nav, .view-toggle, .basic
 .desktop-flat .d-original-hero .chapter-description { margin: 28px 0; font-size: 17px; line-height: 1.6; color: #213e4e; text-shadow: none; }
 .desktop-flat .d-original-hero .intro-fallback { padding: 0; border: 0; }
 .desktop-flat .d-original-hero .intro-fallback img { transform: translate3d(var(--hero-shift-x, 0px), var(--hero-shift-y, 0px), 0) scale(1.025); transition: transform 650ms cubic-bezier(.2,.7,.2,1); }
-.desktop-flat .d-original-hero .intro-fallback::after {
-  background: linear-gradient(90deg, #f3f6faf5 0%, #f3f6faed 25%, #f3f6facf 36%, #f3f6fa66 45%, transparent 58%);
-}
 .desktop-flat .d-original-hero .intro-contact { color: #fff; }
 @media (hover: hover) and (pointer: fine) {
   .desktop-flat .m-project { transition: border-color .22s ease, box-shadow .28s ease; }
