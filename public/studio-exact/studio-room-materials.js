@@ -4,10 +4,11 @@ function createStartupTextureLoader(THREE) {
   const loader = new THREE.TextureLoader();
   const cache = window.caches?.open('portfolio-room-images-v1').catch(() => undefined);
   const queue = [];
+  const downloads = new Map();
   const deadline = performance.now() + 5500;
   let active = 0;
   let finished = 0;
-  async function load(url) {
+  async function download(url) {
     const storage = await cache;
     let response = await storage?.match(url).catch(() => undefined);
     if (!response) {
@@ -28,15 +29,31 @@ function createStartupTextureLoader(THREE) {
         response = new Response(image);
       } finally { clearTimeout(timer); }
     }
-    const blob = URL.createObjectURL(await response.blob());
-    try { return await loader.loadAsync(blob); }
-    finally { URL.revokeObjectURL(blob); }
+    return response.blob();
+  }
+  function load(url) {
+    const key = String(url);
+    let image = downloads.get(key);
+    if (!image) {
+      // Start every scan download as soon as the scene requests it. Keep the
+      // decode queue bounded so the parallel network work does not spike RAM.
+      image = download(url);
+      downloads.set(key, image);
+    }
+    return new Promise((resolve, reject) => {
+      queue.push({ url, image, resolve, reject });
+      queueMicrotask(drain);
+    });
   }
   function drain() {
     while (active < 8 && queue.length) {
-      const { url, resolve, reject } = queue.shift();
+      const { image, resolve, reject } = queue.shift();
       active++;
-      load(url).then(resolve, reject).finally(() => {
+      image.then(async blob => {
+        const objectUrl = URL.createObjectURL(blob);
+        try { return await loader.loadAsync(objectUrl); }
+        finally { URL.revokeObjectURL(objectUrl); }
+      }).then(resolve, reject).finally(() => {
         active--;
         finished++;
         window.studioBoot?.advance(42 + Math.floor(3 * finished / 15));
@@ -44,10 +61,7 @@ function createStartupTextureLoader(THREE) {
       });
     }
   }
-  return url => new Promise((resolve, reject) => {
-    queue.push({ url, resolve, reject });
-    queueMicrotask(drain);
-  });
+  return load;
 }
 
 // Material detail belongs to the physical office; product screens keep their original pixels.
