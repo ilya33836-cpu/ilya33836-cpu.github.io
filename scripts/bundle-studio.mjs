@@ -32,31 +32,6 @@ const partDirectory = `studio-start-parts/${version}`;
 const partSize = 12 * 1024;
 const sizes = [];
 
-// Pack the original encoded images without resampling or recompression. Six
-// cached packs replace the serial image queue at the 42% stage.
-const textureDir = join(studioDir, 'texture-packs');
-await mkdir(textureDir, { recursive: true });
-async function packTextures(name, files) {
-  const contents = await Promise.all(files.map(file => readFile(join(studioDir, 'apple-media', file))));
-  const bytes = Buffer.concat(contents);
-  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 12);
-  const directory = `texture-packs/${name}-${hash}`;
-  await mkdir(join(studioDir, directory), { recursive: true });
-  const parts = [];
-  for (let offset = 0; offset < bytes.length; offset += 24 * 1024) {
-    const chunk = bytes.subarray(offset, offset + 24 * 1024);
-    await writeFile(join(studioDir, directory, `part-${parts.length}.bin`), chunk);
-    parts.push(chunk.length);
-  }
-  return { url: directory, parts, files: files.map((path, index) => ({ path, size: contents[index].length })) };
-}
-const scanKinds = ['oak', 'oakFloor', 'fabric', 'plaster', 'stone'];
-const [desktopScans, compactScans] = await Promise.all([false, true].map(compact =>
-  Promise.all(scanKinds.map(kind => packTextures(`${kind}-${compact ? 'compact' : 'full'}`,
-    ['color', 'normal', 'roughness'].map(channel =>
-      `materials/${kind}-${channel}${compact && channel === 'color' ? '-1k' : ''}.webp`))))));
-const texturePacks = { desktop: desktopScans, compact: compactScans };
-
 await mkdir(join(studioDir, partDirectory), { recursive: true });
 const writes = [writeFile(join(studioDir, 'studio-start.js'), moduleCode)];
 for (let offset = 0; offset < compressed.length; offset += partSize) {
@@ -76,7 +51,7 @@ for (const [index, [link]] of styleLinks.entries()) {
 }
 
 const loader = await readFile('scripts/studio-module-loader.js', 'utf8');
-const manifest = { entry: `./studio-start.js?v=${version}`, partDirectory, sizes, sha256, texturePacks };
+const manifest = { entry: `./studio-start.js?v=${version}`, partDirectory, sizes, sha256 };
 bundledHtml = bundledHtml
   .replace(/<noscript>\s*<link href="apple-fonts\.css[^]*?<\/noscript>/, '')
   .replace(entry[0], () => `<script data-studio-main type="module">\n${loader}\nloadStudio(${JSON.stringify(manifest)});\n</script>`);
