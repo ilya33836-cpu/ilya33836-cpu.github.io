@@ -237,8 +237,10 @@ body.is-static .chapter-nav [data-jump="contact"] { display: none; }
 }
 .scene-ready .chapter-intro #intro-title::before { content: none; }
 @media (min-width: 761px) {
+  .scene-ready .chapter-intro #intro-title::before { content: ''; }
+  /* Match the poster's gentle wash so entering WebGL keeps the same look. */
   .scene-ready:is([data-scene-chapter="overview"], :not([data-scene-chapter])) .scene-vignette {
-    background: none;
+    background: linear-gradient(90deg, #f3f6fad9 0%, #f3f6fa6b 28%, transparent 57%);
   }
   body.scene-ready.is-project .scene-vignette {
     right: auto;
@@ -261,9 +263,6 @@ body.is-static .chapter-nav [data-jump="contact"] { display: none; }
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, #f3f6fad9 0%, #f3f6fa6b 28%, transparent 57%);
-}
-@media (min-width: 761px) {
-  .chapter-intro .intro-fallback::after { content: none; }
 }
 .scene-ready .chapter-intro { min-height: 0; }
 
