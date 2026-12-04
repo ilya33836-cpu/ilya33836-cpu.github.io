@@ -88,9 +88,9 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     const placeholder = loadScans && scannedKinds.includes(kind);
     const detail = ['metal','stoneware','ceramic','paper','lacquer'].includes(kind);
     const sizes = {
-      color: placeholder ? 32 : ['stoneware','paper'].includes(kind) ? 1024 : 512,
+      color: placeholder ? 128 : ['stoneware','paper'].includes(kind) ? 1024 : 512,
       height: placeholder ? 128 : detail ? 512 : 256,
-      roughness: placeholder ? 32 : detail ? 512 : 256,
+      roughness: placeholder ? 128 : detail ? 512 : 256,
     };
     return [...new Set(Object.values(sizes))].map(size => ({ kind, size,
       channels: Object.keys(sizes).filter(channel => sizes[channel] === size) }));
@@ -106,6 +106,54 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
         maps[kind][channel] = texture(kind, channel, size);
       }
     }
+  }
+  async function refine(results) {
+    let updated = 0;
+    for (const { kind, size, pixels } of results) {
+      for (const [channel, data] of Object.entries(pixels)) {
+        const target = maps[kind][channel];
+        const canvas = target?.image;
+        const context = canvas?.getContext?.('2d');
+        if (!context) continue;
+        canvas.width = size;
+        canvas.height = size;
+        const image = context.createImageData(size, size);
+        image.data.set(data);
+        context.putImageData(image, 0, 0);
+        target.needsUpdate = true;
+        // Let the active scene render between texture upgrades instead of
+        // uploading every high-resolution map in one long main-thread task.
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        updated++;
+      }
+    }
+    return updated;
+  }
+  function flatNormalTexture() {
+    const normal = textureCanvas(1, 1, context => {
+      context.fillStyle = 'rgb(128,128,255)';
+      context.fillRect(0, 0, 1, 1);
+    });
+    normal.name = 'Office scan placeholder normal';
+    normal.colorSpace = THREE.NoColorSpace;
+    normal.wrapS = normal.wrapT = THREE.RepeatWrapping;
+    normal.anisotropy = Math.min(12, maxAnisotropy);
+    return normal;
+  }
+  function copyTextureImage(target, source) {
+    if (!target || !source) return;
+    target.image = source.image;
+    target.colorSpace = source.colorSpace;
+    target.wrapS = source.wrapS;
+    target.wrapT = source.wrapT;
+    target.offset.copy(source.offset);
+    target.repeat.copy(source.repeat);
+    target.center.copy(source.center);
+    target.rotation = source.rotation;
+    target.matrixAutoUpdate = source.matrixAutoUpdate;
+    if (target.matrixAutoUpdate) target.updateMatrix();
+    target.anisotropy = source.anisotropy;
+    target.needsUpdate = true;
   }
   // Noise generation is independent of WebGL. Keep it off the UI thread and
   // overlap it with scan downloads; all original sizes and pixels are retained.
@@ -125,23 +173,29 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
   const loadTexture = loadScans ? createStartupTextureLoader(THREE) : null;
   let proceduralReady;
   if (loadScans) {
-    const placeholders = plan.filter(job => scannedKinds.includes(job.kind))
-    install(generate(placeholders));
+    // Keep every material slot populated with a small texture so geometry,
+    // shaders and the first usable 3D frame do not wait on scans or noise.
+    install(generate(plan.map(job => ({ ...job, size: Math.min(job.size, 128) }))));
+    for (const kind of [...scannedKinds, 'carpet']) {
+      maps[kind].scanned = true;
+      maps[kind].normal = flatNormalTexture();
+    }
     const detailJobs = plan.filter(job => !scannedKinds.includes(job.kind));
     // These are the exact pixels used to produce the original PNGs. Generate
     // them once in a worker instead of downloading 24 detail maps or timing
     // out and recomputing the same work on the UI thread.
-    proceduralReady = (typeof Worker === 'undefined'
-      ? Promise.resolve(generate(detailJobs))
-      : generateInBackground(detailJobs).catch(() => generate(detailJobs)))
-      .then(install);
+    proceduralReady = typeof Worker === 'undefined'
+      ? Promise.resolve()
+      : generateInBackground(detailJobs).then(refine).catch(error => {
+        console.warn('Using lightweight office material maps:', error);
+      });
   } else {
     install(generate());
     proceduralReady = Promise.resolve();
   }
 
-  // Real, matched scans are local assets. Nothing is fetched from a third-party
-  // service at runtime. Wait for ready before assigning materials / compiling.
+  // Real, matched scans upgrade the initial material maps as they arrive.
+  // The scene can render with its local placeholders while those files decode.
   const compactScans = loadScans && typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
   const loadErrors = [];
   function configureScan(texture, kind, channel) {
@@ -162,26 +216,24 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       }));
       const entries = results.filter(result => result.status === 'fulfilled').map(result => result.value);
       const failed = results.find(result => result.status === 'rejected');
-      if (failed) {
-        entries.forEach(([, map]) => map.dispose());
-        throw failed.reason;
+      for (const [channel, scan] of entries) {
+        copyTextureImage(maps[kind][channel], scan);
+        scan.dispose();
       }
-      const scanned = Object.fromEntries(entries);
-      await proceduralReady;
-      maps[kind].color.dispose();maps[kind].roughness.dispose();
-      Object.assign(maps[kind],scanned,{ scanned: true });
+      if (failed) {
+        loadErrors.push(kind);
+        console.warn(`Office material scan fallback: ${kind}`, failed.reason);
+      }
     } catch (error) {
-      await proceduralReady;
-      maps[kind].color.dispose();maps[kind].height.dispose();maps[kind].roughness.dispose();
-      Object.assign(maps[kind],{color:texture(kind,'color',512),height:texture(kind,'height',256),roughness:texture(kind,'roughness',256)});
       loadErrors.push(kind);
       console.warn(`Office material fallback: ${kind}`,error);
     }
   })).then(() => {
     // Flat-woven flooring shares the textile scan, with its own scale and tint.
     if (maps.fabric.scanned) {
-      maps.carpet.color.dispose();maps.carpet.roughness.dispose();
-      Object.assign(maps.carpet,{color:maps.fabric.color,normal:maps.fabric.normal,roughness:maps.fabric.roughness,scanned:true});
+      for (const channel of ['color', 'normal', 'roughness']) {
+        copyTextureImage(maps.carpet[channel], maps.fabric[channel]);
+      }
     }
   }) : proceduralReady;
 
