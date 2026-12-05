@@ -70,7 +70,7 @@ function createStartupTextureLoader(THREE) {
 }
 
 // Material detail belongs to the physical office; product screens keep their original pixels.
-export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { loadScans = typeof document !== 'undefined' } = {}) {
+export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { loadScans = typeof document !== 'undefined', installTexture = install => install() } = {}) {
   let startDetails;
   const detailsAllowed = new Promise(resolve => { startDetails = resolve; });
   const pixelCache = new Map();
@@ -228,7 +228,11 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       const entries = results.filter(result => result.status === 'fulfilled').map(result => result.value);
       const failed = results.find(result => result.status === 'rejected');
       for (const [channel, scan] of entries) {
-        copyTextureImage(maps[kind][channel], scan);
+        await installTexture(() => {
+          const target = maps[kind][channel];
+          copyTextureImage(target, scan);
+          return target;
+        });
         scan.dispose();
       }
       if (failed) {
@@ -239,11 +243,15 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
       loadErrors.push(kind);
       console.warn(`Office material fallback: ${kind}`,error);
     }
-  }))).then(() => {
+  }))).then(async () => {
     // Flat-woven flooring shares the textile scan, with its own scale and tint.
     if (maps.fabric.scanned) {
       for (const channel of ['color', 'normal', 'roughness']) {
-        copyTextureImage(maps.carpet[channel], maps.fabric[channel]);
+        await installTexture(() => {
+          const target = maps.carpet[channel];
+          copyTextureImage(target, maps.fabric[channel]);
+          return target;
+        });
       }
     }
   }) : proceduralReady;
@@ -308,7 +316,7 @@ export function createOfficeSurfaces(THREE, textureCanvas, maxAnisotropy, { load
     if (world) worldUV(material, tile, kind);
     return material;
   }
-  return { maps, finish, ready, loadErrors, startDetails };
+  return { maps, finish, ready: Promise.all([ready, proceduralReady]), loadErrors, startDetails };
 }
 
 export function createRoomMaterials(THREE, textureCanvas, dimensions, maxAnisotropy, surfaces) {

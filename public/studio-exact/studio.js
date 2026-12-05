@@ -504,9 +504,13 @@ async function showScene() {
         const rendered = await Promise.race([engine.firstFrame.then(() => true), cancelled]);
         if (!rendered) return;
       }
+      const prepared = await Promise.race([engine.startDetails().then(() => true), cancelled]);
+      if (!prepared) return;
+      engine.renderNow();
+      // Reveal only a frame that already includes the final materials/screens.
+      await new Promise(resolve => requestAnimationFrame(resolve));
       if (entryBoot?.active) body.classList.remove('scene-starting');
       entryBoot?.finish('scene');
-      engine.startDetails();
       performance.mark('studio-scene-ready');
       if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
       if (innerWidth > 760 && 'requestIdleCallback' in window) {
@@ -730,7 +734,30 @@ async function createStudio() {
   // The route stays well clear of the exhibits. A tighter near plane keeps
   // millimetre-scale layers distinct on distant plates and laptop panels.
   const camera = new THREE.PerspectiveCamera(deskFov, innerWidth / innerHeight, .18, 65);
-  const officeSurfaces = createOfficeSurfaces(THREE, textureCanvas, renderer.capabilities.getMaxAnisotropy());
+  let textureMotionUntil = 0;
+  let textureUploadQueue = Promise.resolve();
+  let preparedTextures = 0;
+  // Install one scan at a time, after camera motion settles. Upload immediately
+  // so the next visible draw never has to upload all completed scans together.
+  const installTexture = install => {
+    const next = textureUploadQueue.then(() => new Promise((resolve, reject) => {
+      const attempt = () => {
+        if (performance.now() < textureMotionUntil) {
+          setTimeout(attempt, 120);
+          return;
+        }
+        requestAnimationFrame(() => {
+          if (performance.now() < textureMotionUntil) { attempt(); return; }
+          try { renderer.initTexture(install()); entryBoot?.advance(Math.min(93, 77 + ++preparedTextures)); requestFrame(); resolve(); }
+          catch (error) { reject(error); }
+        });
+      };
+      setTimeout(attempt, 0);
+    }));
+    textureUploadQueue = next.catch(() => {});
+    return next;
+  };
+  const officeSurfaces = createOfficeSurfaces(THREE, textureCanvas, renderer.capabilities.getMaxAnisotropy(), { installTexture });
   const reflection = loadOfficeReflection(THREE, innerWidth <= 760);
   entryBoot?.advance(45);
   // Queue uploads of the room scans before building the geometry. The GPU
@@ -1620,7 +1647,6 @@ async function createStudio() {
   let windowOptics;
   let motionPixelRatio = 1.65;
   let slowFrames = 0;
-  let lastWindowFrame = 0;
   function applyRenderResolution(ratio) {
     if (Math.abs(renderer.getPixelRatio() - ratio) < .01) return;
     renderer.setPixelRatio(ratio);
@@ -1641,7 +1667,8 @@ async function createStudio() {
     }
     const gazeMoving = settleGaze(elapsed);
     const moving = currentProgress !== targetProgress || gazeMoving;
-    if (moving && lastTime && inkElapsed > .038) slowFrames++;
+    if (moving) textureMotionUntil = time + 180;
+    if (moving && inkElapsed < .2 && inkElapsed > .020) slowFrames++;
     else slowFrames = Math.max(0, slowFrames - 1);
     if (slowFrames >= 6) {
       motionPixelRatio = Math.max(.8, motionPixelRatio * .8);
@@ -1675,10 +1702,9 @@ async function createStudio() {
       positionContact();
       projectContactLinks = false;
     }
-    if (!moving || time - lastWindowFrame > 50) {
-      windowOptics?.update(camera,stageWidth,stageHeight,compact());
-      lastWindowFrame = time;
-    }
+    // Capture with this frame's camera: reusing an older view makes the courtyard
+    // stutter against the window frame. update() skips unchanged/off-screen views.
+    windowOptics?.update(camera,stageWidth,stageHeight,compact());
     renderer.render(scene, camera);
     resolveFirstFrame?.();
     resolveFirstFrame = undefined;
@@ -1884,8 +1910,7 @@ async function createStudio() {
   windowOptics.pane.visible = true;
   await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(courtyardScene, camera)]);
   windowOptics.pane.visible = false;
-  entryBoot?.advance(94);
-  if (fontsPending) document.fonts.ready.then(() => {
+  const labelsReady = fontsPending ? document.fonts.ready.then(() => {
     standTextures.forEach((texture, index) => {
       const canvas = texture.image;
       paintGallerySign(canvas.getContext('2d'), canvas.width, canvas.height, corridorSigns[index], GALLERY_STANDS[index].side,galleryPreviews.get(index));
@@ -1904,15 +1929,25 @@ async function createStudio() {
     paintTeamPlate(teamCanvas.getContext('2d'), teamCanvas.width, teamCanvas.height, teamLink.querySelector('.team-label').textContent);
     teamTexture.needsUpdate = true;
     requestFrame();
-  });
-  const loadHiddenPosters = () => hiddenPosters.forEach(load => void load().then(requestFrame));
-  if ('requestIdleCallback' in window) requestIdleCallback(loadHiddenPosters, { timeout: 750 });
-  else setTimeout(loadHiddenPosters, 0);
+  }) : Promise.resolve();
+  let detailsReady;
   return {
     firstFrame,
     startDetails() {
-      officeSurfaces.startDetails();
-      void officeSurfaces.ready.then(() => { renderer.shadowMap.needsUpdate = true; requestFrame(); });
+      if (!detailsReady) detailsReady = (async () => {
+        officeSurfaces.startDetails();
+        await Promise.all([
+          officeSurfaces.ready, labelsReady, windowTextureReady, galleryPreviewsReady,
+          ...screens.map(screen => screen.userData.loadOriginal()),
+        ]);
+        await textureUploadQueue;
+        entryBoot?.advance(94);
+        await renderer.compileAsync(scene, camera);
+        renderer.shadowMap.needsUpdate = true;
+        requestFrame();
+        entryBoot?.advance(98);
+      })();
+      return detailsReady;
     },
     renderNow() {
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
