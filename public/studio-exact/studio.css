@@ -762,14 +762,14 @@ body.is-static .chapter-nav .route-stops button {
 body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle {
   right: 20px;
   bottom: calc(var(--studio-route-bottom) + 54px);
-  min-height: 36px;
-  padding: 0 8px;
+  min-height: 72px;
+  padding: 0 16px;
   border: 1px solid var(--studio-controls-edge);
   border-radius: 6px;
   background: var(--studio-controls);
   color: var(--studio-controls-ink);
 }
-body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle-label { max-width: none; white-space: nowrap; }
+body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle-label { max-width: none; white-space: nowrap; font-size: 15px; }
 body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle:hover { background: var(--studio-controls-hover); }
 
 @media (min-width: 1220px) {
