@@ -2312,6 +2312,10 @@ body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle:hover { backgr
 @keyframes studio-view-appear { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-new(root) { animation-duration: 1ms; } }
 
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
+  body.scene-ready:not(.is-static) .view-toggle { display: none; }
+}
+
 /* One interaction for the physical key and its ordinary HTML fallback. */
 .chapter-outro .contact-wall-action[data-contact-key] {
   --key-ring-size: 38px;
