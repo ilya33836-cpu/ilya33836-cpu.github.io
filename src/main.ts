@@ -1,5 +1,6 @@
 import './shell.css'
 import './components/mobile-portfolio.css'
+import './components/mobile-glass.css'
 
 const root = document.getElementById('root')!
 const mobile = matchMedia('(max-width: 760px), (pointer: coarse) and (max-width: 1024px)')
