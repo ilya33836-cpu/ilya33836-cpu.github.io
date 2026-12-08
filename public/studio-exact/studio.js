@@ -1675,7 +1675,7 @@ async function createStudio() {
       slowFrames = 0;
     }
     const fullRatio = Math.min(devicePixelRatio || 1, compact() ? (innerWidth <= 480 ? 2 : 1.75) : 1.65);
-    applyRenderResolution(moving ? Math.min(fullRatio, motionPixelRatio) : fullRatio);
+    applyRenderResolution(moving && compact() ? Math.min(fullRatio, motionPixelRatio) : fullRatio);
     const cameraMoved = applyCamera(currentProgress);
     const contactKeyMoving = animateContactKey(elapsed);
     const standsMoved = updateStandPoses(currentProgress);
