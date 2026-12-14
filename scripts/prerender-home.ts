@@ -22,8 +22,10 @@ export function prerenderHome(): Plugin {
       })
 
       try {
-        const { renderPortfolio } = await server.ssrLoadModule('/src/prerender.tsx')
-        return html.replace('<!-- portfolio-html -->', () => renderPortfolio())
+        const { renderPortfolio, renderSchema } = await server.ssrLoadModule('/src/prerender.tsx')
+        return html
+          .replace('<!-- portfolio-schema -->', () => renderSchema())
+          .replace('<!-- portfolio-html -->', () => renderPortfolio())
       } finally {
         if (!devServer) await server.close()
       }

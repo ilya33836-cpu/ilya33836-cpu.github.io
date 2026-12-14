@@ -39,7 +39,7 @@ export const projects: Project[] = [
     title: 'AUTOHUB',
     category: 'WEB APP / CRM',
     description:
-      'Цифровая платформа автосервиса с личным кабинетом клиента, историей обслуживания, онлайн-записью и административной CRM.',
+      'Сайт автосервиса с онлайн-записью, личным кабинетом клиента и CRM для сотрудников.',
     url: 'https://autohub-blush.vercel.app/',
     image: '/projects/autohub-home.webp',
     fallbackImage: '/projects/autohub.svg',
@@ -111,7 +111,7 @@ export const projects: Project[] = [
     title: 'AI SALES AGENT',
     category: 'AI',
     description:
-      'AI-консультант, который помогает клиенту определить тип проекта, собирает требования и формирует готовый Lead.',
+      'ИИ-консультант уточняет задачу клиента и собирает требования к проекту в одну заявку.',
     url: 'https://nova-digital-frontend-wom5.onrender.com',
     image: '/projects/nova-1.webp',
     fallbackImage: '/projects/ai-sales-agent.svg',
@@ -139,7 +139,7 @@ export const projects: Project[] = [
     title: 'AI Receptionist',
     category: 'AI Agents',
     description:
-      'ИИ-администратор для бизнеса, который автоматически общается с клиентами, консультирует по услугам и ценам, собирает заявки и передаёт обращения сотрудникам. Также доступен как Telegram-бот: @DEMOTESTONGS_bot.',
+      'ИИ-администратор LUMI AI отвечает на вопросы об услугах и ценах в Telegram и на сайте. Заявки и диалоги доступны сотрудникам в панели управления.',
     url: 'https://lumi-ai-receptionist.vercel.app/',
     image: '/projects/lumi-dashboard.png',
     gallery: ['/projects/lumi-dashboard.png'],
@@ -226,7 +226,7 @@ export const projects: Project[] = [
     id: 'forma-home',
     title: 'FORMA HOME',
     category: 'LANDING PAGE',
-    description: 'Студия дизайна интерьеров и архитектуры в стиле современного минимализма.',
+    description: 'Сайт студии дизайна интерьеров и архитектуры с портфолио проектов.',
     url: 'https://ilya33836-cpu.github.io/forma-home/',
     image: '/projects/forma-home-1.webp',
     fallbackImage: '/projects/forma-home.svg',

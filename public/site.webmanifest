@@ -1,6 +1,6 @@
 {
-  "name": "ILYA — Web Developer",
-  "short_name": "ILYA Dev",
+  "name": "Илья — веб-разработчик",
+  "short_name": "@ilyawebcreate",
   "description": "Веб-разработка под ключ: сайты, Web App, CRM, SaaS, AI-агенты, Telegram-боты",
   "start_url": "./",
   "display": "standalone",
