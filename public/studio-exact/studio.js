@@ -172,6 +172,7 @@ let lastScrollFraction = 0;
 // an intermediate frame of that animation as the visitor's final position.
 let navigationDestination;
 const openFlat = new URLSearchParams(location.search).get('view') === 'flat';
+const fastMobileEntry = () => innerWidth <= 760 || (innerWidth <= 1024 && matchMedia('(pointer: coarse)').matches);
 let staticView = openFlat || motionPreference.matches || navigator.connection?.saveData === true || entryBoot?.mode === 'fallback';
 let activeChapter = 'overview';
 let activeHeader;
@@ -504,14 +505,22 @@ async function showScene() {
         const rendered = await Promise.race([engine.firstFrame.then(() => true), cancelled]);
         if (!rendered) return;
       }
-      const prepared = await Promise.race([engine.startDetails().then(() => true), cancelled]);
-      if (!prepared) return;
+      const mobileDetailsAfterReveal = fastMobileEntry();
+      if (!mobileDetailsAfterReveal) {
+        const prepared = await Promise.race([engine.startDetails().then(() => true), cancelled]);
+        if (!prepared) return;
+      }
       engine.renderNow();
       // Reveal only a frame that already includes the final materials/screens.
       await new Promise(resolve => requestAnimationFrame(resolve));
       if (entryBoot?.active) body.classList.remove('scene-starting');
       entryBoot?.finish('scene');
       performance.mark('studio-scene-ready');
+      if (mobileDetailsAfterReveal) {
+        const startDetails = () => { void engine?.startDetails().catch(error => console.warn('Mobile studio details could not finish loading.', error)); };
+        if ('requestIdleCallback' in window) requestIdleCallback(startDetails, { timeout: 900 });
+        else setTimeout(startDetails, 250);
+      }
       if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
       if (innerWidth > 760 && 'requestIdleCallback' in window) {
         requestIdleCallback(() => { void prepareDesktopFlat().catch(() => {}); }, { timeout: 2000 });
@@ -709,6 +718,7 @@ async function revealInitialContent(mode, target, align) {
 await startJourney();
 
 async function createStudio() {
+  const mobileBootProfile = fastMobileEntry();
   const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
   const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { buildStudioRoom }, { batchStaticMeshes }] = await Promise.all([
     import('./studio-vendor/three.module.min.js'),
@@ -719,7 +729,7 @@ async function createStudio() {
   ]);
   entryBoot?.advance(42);
   const canvas = document.querySelector('#studio-canvas');
-  const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false, powerPreference:'high-performance'});
+  const renderer = new THREE.WebGLRenderer({canvas, antialias:!mobileBootProfile, alpha:false, powerPreference:'high-performance'});
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .96;
@@ -972,7 +982,9 @@ async function createStudio() {
   const loader = new THREE.TextureLoader();
   const pendingTextures = [];
   const hiddenPosters = [];
-  const firstViewScreens = new Set(['builder', 'fitness', 'learning', 'medical', 'messenger', 'analytics', 'community', 'knowledge', location.hash.replace(/^#chapter-/, '')]);
+  const firstViewScreens = new Set(fastMobileEntry()
+    ? ['builder', location.hash.replace(/^#chapter-/, '')]
+    : ['builder', 'fitness', 'learning', 'medical', 'messenger', 'analytics', 'community', 'knowledge', location.hash.replace(/^#chapter-/, '')]);
   const stations={};
   const screens=[];
   function fitScreenTexture(texture,screen) {
@@ -1021,7 +1033,7 @@ async function createStudio() {
       }
       return originalPromise;
     };
-    const posterFile = id === 'messenger' ? 'desk-messenger-dashboard.webp' : `desk-${id}.webp`;
+    const posterFile = id === 'messenger' ? 'desk-messenger-dashboard.webp' : id === 'builder' ? 'desk-builder.jpg' : `desk-${id}.webp`;
     const loadPoster = () => originalReady ? Promise.resolve() :
       loader.loadAsync(`apple-media/${posterFile}?v=lumi-dashboard-1`).then(texture => {
         if (originalReady) texture.dispose();
@@ -1229,6 +1241,7 @@ async function createStudio() {
   const viewPosition=new THREE.Vector3(),viewTarget=new THREE.Vector3();
   const worldUp=new THREE.Vector3(0,1,0);
   const compact=()=>innerWidth<=760;
+  const pixelRatioCap=()=>fastMobileEntry()?(innerWidth<=480?1.25:1.5):1.65;
   const saveData=navigator.connection?.saveData;
 
   function focusPhone(station) {
@@ -1674,7 +1687,7 @@ async function createStudio() {
       motionPixelRatio = Math.max(.8, motionPixelRatio * .8);
       slowFrames = 0;
     }
-    const fullRatio = Math.min(devicePixelRatio || 1, compact() ? (innerWidth <= 480 ? 2 : 1.75) : 1.65);
+    const fullRatio = Math.min(devicePixelRatio || 1, pixelRatioCap());
     applyRenderResolution(moving && compact() ? Math.min(fullRatio, motionPixelRatio) : fullRatio);
     const cameraMoved = applyCamera(currentProgress);
     const contactKeyMoving = animateContactKey(elapsed);
@@ -1719,8 +1732,7 @@ async function createStudio() {
     measureRouteStops();
     stageWidth = canvas.clientWidth || document.documentElement.clientWidth;
     stageHeight = canvas.clientHeight || innerHeight;
-    const pixelRatioCap = compact() ? (innerWidth <= 480 ? 2 : 1.75) : 1.65;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatioCap));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, pixelRatioCap()));
     renderer.setSize(stageWidth, stageHeight, false);
     camera.aspect = stageWidth / stageHeight;
     camera.updateProjectionMatrix();
@@ -1908,7 +1920,7 @@ async function createStudio() {
   // dismissing the loader; room scans start only after that frame is visible.
   await pendingPostersReady;
   windowOptics.pane.visible = true;
-  await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(courtyardScene, camera)]);
+  if (!mobileBootProfile) await Promise.all([renderer.compileAsync(scene, camera), renderer.compileAsync(courtyardScene, camera)]);
   windowOptics.pane.visible = false;
   const labelsReady = fontsPending ? document.fonts.ready.then(() => {
     standTextures.forEach((texture, index) => {

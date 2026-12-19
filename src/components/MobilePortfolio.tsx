@@ -191,7 +191,7 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
           <a className="m-primary" href="#mobile-projects" onClick={event => { event.preventDefault(); jump('projects') }}>Посмотреть проекты <ArrowUpRight size={20} /></a>
         </div>
         <div className="m-studio-preview">
-          <img src={`${assets}apple-media/studio-palette-mobile.webp`} alt="Проекты на ноутбуках и телефонах в 3D-студии" loading={staticOnly ? 'lazy' : undefined} fetchPriority={staticOnly ? undefined : 'high'} width="900" height="1200" />
+          <img src={`${assets}apple-media/studio-palette-mobile.jpg`} alt="Проекты на ноутбуках и телефонах в 3D-студии" loading={staticOnly ? 'lazy' : undefined} fetchPriority={staticOnly ? undefined : 'high'} width="835" height="1884" />
           {!staticOnly && <button onClick={openStudio} className="m-studio-button" aria-haspopup="dialog">
             <span className="m-studio-symbol" aria-hidden="true"><span className="m-studio-cube"><i /><i /><i /></span></span>
             <span className="m-studio-label">Зайти в 3D-студию<small>Интерактивная прогулка по проектам</small></span>
