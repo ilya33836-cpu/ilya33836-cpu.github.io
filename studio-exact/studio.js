@@ -319,6 +319,7 @@ function showChapter(value, inView) {
 
 function jumpTo(chapter, behavior = motionPreference.matches ? 'instant' : 'smooth') {
   if (!Object.hasOwn(chapterStops, chapter)) return;
+  if (staticView && desktopFlat) return;
   engine?.centerGaze();
   if (staticView || !engine) {
     if (!staticView) pendingJump = chapter;
@@ -363,19 +364,20 @@ let desktopFlat;
 let desktopFlatLoading;
 let desktopFlatVersion = 0;
 let switchingView = false;
+let portfolioViewQueue = Promise.resolve();
 let desktopFlatAssets;
 function prepareDesktopFlat() {
   if (desktopFlatAssets) return desktopFlatAssets;
   const css = document.createElement('link');
   css.rel = 'stylesheet';
-  css.href = new URL('./desktop-flat.css?v=crossfade-2', document.baseURI).href;
+  css.href = new URL('./desktop-flat.css?v=studio-desk-4', document.baseURI).href;
   const styled = new Promise((resolve, reject) => {
     css.onload = resolve;
     css.onerror = reject;
   });
   document.head.appendChild(css);
   desktopFlatAssets = Promise.all([
-    import(new URL('./desktop-flat.js?v=crossfade-2', document.baseURI).href), styled,
+    import(new URL('./desktop-flat.js?v=studio-desk-4', document.baseURI).href), styled,
   ]).then(([module]) => module).catch(error => {
     css.remove();
     desktopFlatAssets = undefined;
@@ -390,27 +392,35 @@ function prepareStudio() {
     return created;
   }).catch(error => { engineCreation = undefined; throw error; });
 }
-async function enterSceneWithTransition() {
-  // Network and shader preparation happen while the ordinary page remains
-  // usable; the actual crossfade only starts when the renderer is prepared.
-  await prepareStudio();
-  await switchPortfolioView(() => showScene());
+function loadRenderer() {
+  const file = typeof STUDIO_RUNTIME === 'string' ? STUDIO_RUNTIME : './studio-vendor/runtime.js';
+  return import(new URL(file, document.baseURI).href);
 }
-async function switchPortfolioView(changeView) {
-  if (switchingView) return;
-  switchingView = true;
-  try {
-    if (!document.startViewTransition || motionPreference.matches) {
-      await changeView();
-      return;
-    }
-    // The browser holds the complete old frame (including WebGL) until the
-    // next view is ready, then fades the new frame over that opaque backdrop.
-    const transition = document.startViewTransition(async () => {
-      await changeView();
-    });
-    await transition.finished;
-  } finally { switchingView = false; }
+async function enterSceneWithTransition() {
+  // Start the 3D route immediately; load high-resolution scene details afterward.
+  await switchPortfolioView(() => showScene(), false);
+}
+async function switchPortfolioView(changeView, useTransition = true) {
+  const operation = portfolioViewQueue.then(async () => {
+    switchingView = true;
+    try {
+      if (!useTransition || !document.startViewTransition || motionPreference.matches) {
+        await changeView();
+        return;
+      }
+      // Keep slow scene startup outside the browser's DOM-update timeout. The
+      // view changes synchronously, then the scene finishes in the background.
+      let updateCompletion = Promise.resolve();
+      const transition = document.startViewTransition(() => {
+        try { updateCompletion = Promise.resolve(changeView()); }
+        catch (error) { updateCompletion = Promise.reject(error); }
+      });
+      await transition.finished.catch(() => {});
+      await updateCompletion;
+    } finally { switchingView = false; }
+  });
+  portfolioViewQueue = operation.catch(() => {});
+  await operation;
 }
 function showStatic() {
   navigationDestination = undefined;
@@ -444,6 +454,7 @@ function showStatic() {
         return enterSceneWithTransition();
       });
     }).catch(error => {
+      document.documentElement.classList.remove('flat-start');
       console.warn('Desktop catalogue could not start.', error);
       desktopFlatLoading = undefined;
     });
@@ -452,10 +463,13 @@ function showStatic() {
 
 async function showScene() {
   desktopFlatVersion++;
-  desktopFlat?.unmount();
-  desktopFlat = undefined;
-  desktopFlatLoading = undefined;
   if (starting) return starting;
+  const entryButton = document.querySelector('.d-return-studio') || viewToggle;
+  const entryLabel = entryButton === viewToggle ? viewToggle.querySelector('.view-toggle-label') : entryButton.lastChild;
+  const entryLabelBefore = entryLabel?.textContent;
+  entryButton.disabled = true;
+  entryButton.setAttribute('aria-busy', 'true');
+  if (entryLabel) entryLabel.textContent = 'Открываем 3D…';
   let cancel;
   const cancelled = new Promise(resolve => { cancel = () => { pendingJump = undefined; resolve(undefined); }; });
   cancelSceneStartup = cancel;
@@ -464,8 +478,10 @@ async function showScene() {
       body.classList.add('is-loading','scene-starting');
       viewToggle.hidden = false;
       viewToggle.setAttribute('aria-pressed', 'false');
-      viewToggle.querySelector('.view-toggle-label').textContent = 'Без движения';
-      updateJourney();
+      // Let the busy label paint. Keep the ordinary page in place until the
+      // first live WebGL frame is ready, then reveal that frame directly.
+      if (staticView && !engine) await new Promise(resolve => requestAnimationFrame(resolve));
+      if (!body.classList.contains('is-loading')) return;
       const creation = prepareStudio();
       const created = await Promise.race([creation, cancelled]);
       if (!created) return;
@@ -473,6 +489,15 @@ async function showScene() {
         engine.suspend();
         return;
       }
+      // Keep the portfolio visible until the full studio materials are ready.
+      if (!fastMobileEntry()) {
+        const ready = await Promise.race([created.startDetails().then(() => true), cancelled]);
+        if (!ready) return;
+      }
+      document.documentElement.classList.remove('flat-start');
+      desktopFlat?.unmount();
+      desktopFlat = undefined;
+      desktopFlatLoading = undefined;
 
       // Preserve the viewed chapter or section when the scroll route expands.
       const readingLine = innerHeight * .55;
@@ -505,27 +530,20 @@ async function showScene() {
         const rendered = await Promise.race([engine.firstFrame.then(() => true), cancelled]);
         if (!rendered) return;
       }
-      const mobileDetailsAfterReveal = fastMobileEntry();
-      if (!mobileDetailsAfterReveal) {
-        const prepared = await Promise.race([engine.startDetails().then(() => true), cancelled]);
-        if (!prepared) return;
-      }
       engine.renderNow();
-      // Reveal only a frame that already includes the final materials/screens.
       await new Promise(resolve => requestAnimationFrame(resolve));
       if (entryBoot?.active) body.classList.remove('scene-starting');
       entryBoot?.finish('scene');
       performance.mark('studio-scene-ready');
-      if (mobileDetailsAfterReveal) {
-        const startDetails = () => { void engine?.startDetails().catch(error => console.warn('Mobile studio details could not finish loading.', error)); };
+      const startDetails = () => { void engine?.startDetails().catch(error => console.warn('Studio details could not finish loading.', error)); };
+      if (fastMobileEntry()) {
         if ('requestIdleCallback' in window) requestIdleCallback(startDetails, { timeout: 900 });
         else setTimeout(startDetails, 250);
       }
-      if ('requestIdleCallback' in window) requestIdleCallback(caseViewer.prefetch, { timeout: 1500 });
-      if (innerWidth > 760 && 'requestIdleCallback' in window) {
-        requestIdleCallback(() => { void prepareDesktopFlat().catch(() => {}); }, { timeout: 2000 });
+
+      if (body.classList.contains('scene-starting')) {
+        requestAnimationFrame(() => body.classList.remove('scene-starting'));
       }
-      requestAnimationFrame(()=>requestAnimationFrame(()=>body.classList.remove('scene-starting')));
     } catch (error) {
       if (entryBoot?.active) {
         engine?.suspend();
@@ -537,6 +555,11 @@ async function showScene() {
       showStatic();
       jumpTo(chapterFromHash(location.hash) || 'overview', 'instant');
     } finally {
+      if (entryButton.isConnected) {
+        entryButton.disabled = false;
+        entryButton.removeAttribute('aria-busy');
+        if (entryLabel && (entryButton !== viewToggle || staticView)) entryLabel.textContent = entryLabelBefore;
+      }
       cancelStartupMedia = undefined;
       if (cancelSceneStartup === cancel) cancelSceneStartup = undefined;
       starting = undefined;
@@ -547,6 +570,7 @@ async function showScene() {
 
 document.querySelectorAll('[data-jump]').forEach(control => {
   control.addEventListener('click', event => {
+    if (control.closest('.d-original-hero')) return;
     event.preventDefault();
     const mobileMenu = control.closest('.mobile-nav');
     if (mobileMenu) mobileMenu.open = false;
@@ -575,11 +599,24 @@ document.addEventListener('keydown', event => {
     mobileNav.querySelector('summary')?.focus();
   }
 });
+function primeFlat() {
+  if (!staticView && !fastMobileEntry()) void prepareDesktopFlat().catch(() => {});
+}
+viewToggle.addEventListener('pointerenter', primeFlat);
+viewToggle.addEventListener('focus', primeFlat);
 viewToggle.addEventListener('click', async () => {
   if (staticView) {
     pendingJump = activeChapter;
     await enterSceneWithTransition();
   } else {
+    if (fastMobileEntry() && new URLSearchParams(location.search).has('phoneDialog')) {
+      window.parent.postMessage({ type: 'portfolio:close-studio' }, location.origin);
+      return;
+    }
+    if (fastMobileEntry() && window === window.top) {
+      location.assign('../?view=flat' + location.hash);
+      return;
+    }
     const chapter = activeChapter;
     viewToggle.disabled = true;
     viewToggle.setAttribute('aria-busy', 'true');
@@ -592,7 +629,6 @@ viewToggle.addEventListener('click', async () => {
       showStatic();
       jumpTo(chapter, 'instant');
       await desktopFlatLoading;
-      await desktopFlat?.ready;
     });
     } finally {
       viewToggle.disabled = false;
@@ -616,7 +652,7 @@ window.addEventListener('keydown', event => {
     && !event.target.closest?.('input,textarea,select,[contenteditable="true"]')) navigationDestination = undefined;
 });
 window.addEventListener('resize', () => {
-  engine?.resize();
+  if (!staticView) engine?.resize();
   if (engine && !staticView && !caseViewer.isOpen() && body.classList.contains('scene-in-view')) {
     const start = scrollY + experience.getBoundingClientRect().top;
     const fraction = navigationDestination ?? lastScrollFraction;
@@ -651,7 +687,10 @@ async function startJourney() {
       return;
     }
   }
-  if(staticView)showStatic();
+  if (staticView) {
+    showStatic();
+    await desktopFlatLoading;
+  }
   else await showScene();
   if (location.hash !== requestedHash || caseViewer.isOpen()) return;
   if (Object.hasOwn(chapterStops, requested)) {
@@ -674,6 +713,7 @@ async function startJourney() {
   if (staticView) {
     const target = chapters.find(chapter => chapter.dataset.chapter === requested) || chapters[0];
     await revealInitialContent('static', target, () => jumpTo(requested || 'overview', 'instant'));
+
   }
 }
 
@@ -683,7 +723,7 @@ async function revealInitialContent(mode, target, align) {
   const media = target?.dataset.chapter === 'overview' ? null : [...(target?.querySelectorAll(
     '.fallback-screen img, .case-screen img, .case-proof-screen img, .case-screen video, .case-tutorial, .case-recording video') || [])]
     .find(element => !element.hidden && !element.closest('[hidden]') && element.getClientRects().length);
-  const assets = [document.fonts?.ready];
+  const assets = [document.fonts?.ready, desktopFlat?.ready];
   if (media instanceof HTMLImageElement) {
     media.loading = 'eager';
     media.fetchPriority = 'high';
@@ -720,10 +760,8 @@ await startJourney();
 async function createStudio() {
   const mobileBootProfile = fastMobileEntry();
   const yieldToPage = () => new Promise(resolve => setTimeout(resolve, 0));
-  const [THREE, { RoundedBoxGeometry }, { RoomEnvironment }, { buildStudioRoom }, { batchStaticMeshes }] = await Promise.all([
-    import('./studio-vendor/three.module.min.js'),
-    import('./studio-vendor/RoundedBoxGeometry.js?v=indexed-1'),
-    import('./studio-vendor/RoomEnvironment.js'),
+  const [{ THREE, RoundedBoxGeometry, RoomEnvironment }, { buildStudioRoom }, { batchStaticMeshes }] = await Promise.all([
+    loadRenderer(),
     import('./studio-room.js?v=boot-guard-2'),
     import('./studio-batching.js?v=fast-start-1'),
   ]);
