@@ -220,10 +220,9 @@ body.scene-ready.is-project .scene-vignette {
   inset: 0;
   pointer-events: none;
 }
-.scene-poster { transition: opacity .32s var(--ease-out); }
+.scene-poster { transition: none; }
 .scene-poster img, .intro-fallback img { width: 100%; height: 100%; object-fit: cover; object-position: right center; }
 .scene-ready .scene-poster { opacity: 0; }
-.scene-ready.scene-starting .scene-poster { opacity: 1; }
 .studio-booting .scene-ready .scene-poster { opacity: 0; transition: none; }
 body.is-static.route-hidden-by-header .chapter-nav { visibility: hidden; pointer-events: none; }
 body.is-static .chapter-nav [data-jump="overview"],
@@ -786,7 +785,7 @@ body:is(.scene-ready, .is-static[data-single-stand]) .view-toggle:hover { backgr
 /* Keep the old opaque frame underneath the appearing view: no white midpoint. */
 ::view-transition-group(root) { animation: none; }
 ::view-transition-old(root) { animation: none; opacity: 1; z-index: 1; mix-blend-mode: normal; }
-::view-transition-new(root) { z-index: 2; mix-blend-mode: normal; animation: studio-view-appear 900ms ease-in-out both; }
+::view-transition-new(root) { z-index: 2; mix-blend-mode: normal; animation: studio-view-appear 160ms ease-out both; }
 @keyframes studio-view-appear { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { ::view-transition-new(root) { animation-duration: 1ms; } }
 

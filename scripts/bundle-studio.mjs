@@ -12,6 +12,13 @@ const entry = html.match(/<script data-studio-main="" src="studio\.js(\?[^"]+)" 
 
 if (!styleLinks.length || !entry) throw new Error('Missing studio entry points');
 
+// Bundle the shared Three.js instance separately so a flat visit skips the GPU runtime.
+const [vendor] = (await build({
+  entryPoints: [join(studioDir, 'studio-vendor/runtime.js')],
+  bundle: true, format: 'esm', target: 'es2022', minify: true, write: false,
+})).outputFiles;
+const runtime = 'room-' + createHash('sha256').update(vendor.contents).digest('hex').slice(0,12) + '.js';
+await writeFile(join(studioDir, runtime), vendor.contents);
 const { outputFiles } = await build({
   entryPoints: [join(studioDir, 'studio.js')],
   bundle: true,
@@ -19,7 +26,7 @@ const { outputFiles } = await build({
   target: 'es2022',
   minify: true,
   write: false,
-  define: { 'import.meta.url': 'document.baseURI' },
+  define: { 'import.meta.url': 'document.baseURI', STUDIO_RUNTIME: JSON.stringify(runtime) },
 });
 
 // The same module can be imported from the normal URL or rebuilt from its
@@ -43,7 +50,34 @@ for (let offset = 0; offset < compressed.length; offset += partSize) {
 const styles = await Promise.all(styleLinks.map(([, file]) =>
   readFile(join(studioDir, file), 'utf8'),
 ));
-let bundledHtml = html;
+let bundledHtml = html.replace('<meta charset="utf-8"/>', `$&<script>
+  const flatEntry = new URLSearchParams(location.search).get('view') === 'flat' || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+  const smallScreen = matchMedia('(max-width:760px), (pointer:coarse) and (max-width:1024px)');
+  if (window === window.top && flatEntry && smallScreen.matches && !location.hash.startsWith('#case-')) {
+    location.replace('../?view=flat' + location.hash);
+  }
+  if (flatEntry && !smallScreen.matches) {
+    document.documentElement.classList.add('flat-start');
+    addEventListener('studio:revealed', () => {
+      if (!document.body.classList.contains('desktop-flat-active')) document.documentElement.classList.remove('flat-start');
+    }, { once: true });
+  }
+  const early = document.createElement('link');
+  early.rel = 'modulepreload';
+  early.href = flatEntry ? './desktop-flat.js?v=studio-desk-4' : './${runtime}';
+  document.head.appendChild(early);
+  if (flatEntry && !smallScreen.matches) {
+    const cover = document.createElement('link');
+    const style = document.createElement('link');
+    style.rel = 'preload'; style.as = 'style'; style.href = './desktop-flat.css?v=studio-desk-4';
+    document.head.appendChild(style);
+    cover.rel = 'preload'; cover.as = 'image'; cover.href = 'apple-media/studio-desk-hd.webp';
+    document.head.appendChild(cover);
+  }
+</script><style>
+  html.flat-start body :is(.intro-fallback,.scene-poster) { background-image: none; }
+  html.flat-start body > main .intro-fallback, html.flat-start .scene-poster { display: none; }
+</style>`);
 for (const [index, [link]] of styleLinks.entries()) {
   bundledHtml = bundledHtml.replace(link, () => index === 0
     ? `<style id="studio-built-style">\n${styles.join('\n')}\n</style>`
@@ -69,5 +103,5 @@ await build({
   minify: true,
   outfile: join(studioDir, 'desktop-flat.js'),
   define: { 'import.meta.env.BASE_URL': '"../"', 'process.env.NODE_ENV': '"production"' },
-  external: ['*.woff2'],
+  external: ['*.woff2?v=fonts-1', '*.woff2'],
 });
