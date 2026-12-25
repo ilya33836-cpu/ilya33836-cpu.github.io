@@ -157,11 +157,6 @@ export const pricingServices: PricingService[] = [
         label: 'Смотреть проект',
         url: 'https://autohub-blush.vercel.app/',
       },
-      {
-        title: 'NEXORA',
-        label: 'Смотреть проект',
-        url: 'https://nexora-frontend-e5bo.onrender.com',
-      },
     ],
     cta: { label: 'Обсудить проект', href: '#contact' },
   },

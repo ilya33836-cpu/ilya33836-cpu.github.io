@@ -104,7 +104,7 @@ body.desktop-flat-active #desktop-flat-app { min-height: 100vh; }
   background: #d7e3e7;
   touch-action: pan-y pinch-zoom;
 }
-.proof[data-art=nexora], .proof[data-art=dentaline] { background: #d9e3da; }
+.proof[data-art=dentaline] { background: #d9e3da; }
 .proof[data-art=ai-sales-agent], .proof[data-art=ai-receptionist] { background: #e2deeb; }
 .proof[data-art=autotech-service], .proof[data-art=north-barber] { background: #e5cebc; }
 .proof[data-art=forma-home] { background: #e9e1d3; }

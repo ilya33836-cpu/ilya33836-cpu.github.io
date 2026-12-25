@@ -80,33 +80,6 @@ export const projects: Project[] = [
     ],
   },
   {
-    id: 'nexora',
-    title: 'NEXORA',
-    category: 'SAAS',
-    description:
-      'Платформа управления проектами и командами с Kanban, календарём, аналитикой и рабочими пространствами.',
-    url: 'https://nexora-frontend-e5bo.onrender.com',
-    image: '/projects/nexora-1.webp',
-    fallbackImage: '/projects/nexora.svg',
-    gallery: [
-      '/projects/nexora-1.webp',
-      '/projects/nexora-2.webp',
-      '/projects/nexora-3.webp',
-      '/projects/nexora-4.webp',
-      '/projects/nexora-5.webp',
-    ],
-    stack: ['React', 'FastAPI'],
-    features: [
-      'Kanban-доска задач',
-      'Календарь и планирование',
-      'Аналитика по проектам',
-      'Рабочие пространства команд',
-    ],
-    featured: true,
-    coldStart: true,
-    accounts: [{ role: 'admin', email: 'demo@nexora.app', password: 'demo1234' }],
-  },
-  {
     id: 'ai-sales-agent',
     title: 'AI SALES AGENT',
     category: 'AI',
