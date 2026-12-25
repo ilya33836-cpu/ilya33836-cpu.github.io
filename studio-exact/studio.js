@@ -126,14 +126,13 @@ const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const deskScrollShare = .66;
 // The two phones share the front edge with the first laptop.
 const deskLayout = {
-  builder:       {x: -.65, z:  2.68, yaw: -.26},
-  fitness:   {x: 1.15, z:  2.62, yaw: -.08},
-  learning:   {x: 2.85, z:  2.20, yaw: .23},
-  analytics:   {x: 4.12, z:  -.18, yaw: 1.53},
-  knowledge: {x: 2.14, z: -2.46, yaw: 2.58},
-  messenger: {x: -.47, z: -2.65, yaw: -3.10},
-  community:     {x: -3.22,z: -2.02, yaw: -2.40},
-  medical: {x: -3.42,z:  1.66, yaw: -1.02}
+  builder:       {x: -.45, z:  2.73, yaw: -.16},
+  fitness:       {x: 1.20, z:  2.57, yaw: .12},
+  learning:      {x: 2.76, z:  1.88, yaw: .62},
+  knowledge:     {x: 3.25, z:  -.52, yaw: 1.70},
+  messenger:     {x: .12,  z: -2.69, yaw: 3.08},
+  community:     {x: -2.48,z: -1.96, yaw: -2.53},
+  medical:       {x: -3.32,z:  1.04, yaw: -1.30}
 };
 const projectDefinitions = chapters.filter(chapter => chapter.dataset.device).map((chapter, index) => ({
   id: chapter.dataset.chapter,
@@ -943,7 +942,7 @@ async function createStudio() {
     texture.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
     return texture;
   });
-  const galleryPreviewFiles={web:'portfolio-community.webp',teams:'portfolio-analytics.webp',ai:'portfolio-knowledge.webp',updates:'lumi-dashboard.webp'};
+  const galleryPreviewFiles={web:'portfolio-community.webp',ai:'portfolio-knowledge.webp',updates:'lumi-dashboard.webp'};
   const galleryPreviewsReady=Promise.all(corridorSigns.map(async(sign,index)=>{
     const file=galleryPreviewFiles[sign.dataset.art];if(!file)return;
     try {
@@ -1022,7 +1021,7 @@ async function createStudio() {
   const hiddenPosters = [];
   const firstViewScreens = new Set(fastMobileEntry()
     ? ['builder', location.hash.replace(/^#chapter-/, '')]
-    : ['builder', 'fitness', 'learning', 'medical', 'messenger', 'analytics', 'community', 'knowledge', location.hash.replace(/^#chapter-/, '')]);
+    : ['builder', 'fitness', 'learning', 'medical', 'messenger', 'community', 'knowledge', location.hash.replace(/^#chapter-/, '')]);
   const stations={};
   const screens=[];
   function fitScreenTexture(texture,screen) {
