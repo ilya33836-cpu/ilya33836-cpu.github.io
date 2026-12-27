@@ -4,13 +4,13 @@ function loadVideoModule() {
 }
 
 const CASE_IDS = new Set([
-  'builder', 'fitness', 'learning', 'analytics', 'knowledge', 'messenger', 'community', 'medical',
+  'builder', 'fitness', 'learning', 'express', 'knowledge', 'messenger', 'community', 'medical',
 ]);
 const CASE_FEATURES = {
   builder: [[0,'Чат и предпросмотр'], [2,'Корзина кофейни'], [4,'Изменение цены']],
   fitness: [[0,'История тренировок'], [1,'Подходы и отдых'], [2,'Разбор с ИИ']],
   learning: [[0,'Уроки и практика'], [1,'Разбор наставника'], [2,'Мастерская эскизов']],
-  analytics: [[0,'Сводка по объектам'], [1,'Находки и статусы проверок']],
+  express: [[0,'Главная страница'], [1,'Каталог продукции']],
   knowledge: [[0,'Ответ с источниками'], [1,'Библиотека документов']],
   messenger: [[0,'Отправка сообщения'], [1,'Участники и материалы группы']],
   community: [[0,'Обзор сообщества'], [1,'Обсуждения на форуме'], [2,'Статус игрового сервера']],
@@ -41,7 +41,7 @@ function classicHref(id) {
 
 const MONTAGES = {
   learning: 'case-triptych',
-  analytics: 'case-dashboard-pair',
+  express: 'case-dashboard-pair',
   messenger: 'case-conversations',
   community: 'case-community-wall',
 };

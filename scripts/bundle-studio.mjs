@@ -64,14 +64,14 @@ let bundledHtml = html.replace('<meta charset="utf-8"/>', `$&<script>
   }
   const early = document.createElement('link');
   early.rel = 'modulepreload';
-  early.href = flatEntry ? './desktop-flat.js?v=studio-desk-4' : './${runtime}';
+  early.href = flatEntry ? './desktop-flat.js?v=studio-desk-5' : './${runtime}';
   document.head.appendChild(early);
   if (flatEntry && !smallScreen.matches) {
     const cover = document.createElement('link');
     const style = document.createElement('link');
-    style.rel = 'preload'; style.as = 'style'; style.href = './desktop-flat.css?v=studio-desk-4';
+    style.rel = 'preload'; style.as = 'style'; style.href = './desktop-flat.css?v=studio-desk-5';
     document.head.appendChild(style);
-    cover.rel = 'preload'; cover.as = 'image'; cover.href = 'apple-media/studio-desk-hd.webp';
+    cover.rel = 'preload'; cover.as = 'image'; cover.href = 'apple-media/studio-desk-hd.webp?v=studio-palette-50';
     document.head.appendChild(cover);
   }
 </script><style>

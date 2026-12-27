@@ -249,7 +249,7 @@ export function ProjectModal({ project, onClose }: Props) {
                   rel="noreferrer noopener"
                   className="btn btn-primary w-full sm:w-auto"
                 >
-                  Открыть демо
+                  {project.actionLabel ?? 'Открыть демо'}
                   <ExternalLink size={17} />
                 </a>
                 <a

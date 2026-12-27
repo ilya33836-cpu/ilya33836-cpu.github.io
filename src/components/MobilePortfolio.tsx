@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUpRight, ArrowLeft, ArrowRight, Plus, ChevronDown, Box } from 'lucide-react'
-import { projects, type Project } from '../data/projects'
+import { projects, projectFromHash, type Project } from '../data/projects'
 import { contact } from '../data/site'
 import './portfolio-editorial.css'
 
 const assets = import.meta.env.BASE_URL + 'studio-exact/'
+const sites = projects.filter(project => project.category === 'LANDING PAGE')
+const apps = projects.filter(project => project.category !== 'LANDING PAGE')
 export const services = [
   {
     name: 'Сайты и лендинги', from: 20000,
     description: 'Проектирую структуру, пишу текст, делаю дизайн и публикую сайт. На телефоне и компьютере посетитель может посмотреть цены, выбрать услугу и оставить заявку.',
-    examples: ['dentaline', 'north-barber', 'autotech-service', 'forma-home'],
+    examples: ['express-region', 'dentaline', 'north-barber', 'autotech-service', 'forma-home'],
   },
   {
     name: 'Сайт + CRM', from: 50000,
@@ -44,7 +46,6 @@ const navigation = [
   { id: 'services', label: 'Услуги' },
   { id: 'contact', label: 'Связаться' },
 ]
-const landingIds = new Set(['dentaline', 'north-barber', 'autotech-service', 'forma-home'])
 const workSteps = [
   { title: 'Понять задачу', text: 'Разбираю путь клиента и то, как сейчас работает команда.' },
   { title: 'Собрать структуру', text: 'Определяю нужные экраны, данные и связи между ними.' },
@@ -105,7 +106,14 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
   useEffect(() => {
     const navigate = () => {
       const hash = location.hash
-      const section = hash.includes('contact') ? 'contact'
+      const project = projectFromHash(hash)
+      if (project) {
+        const isSite = sites.includes(project)
+        setFilter(isSite ? 'Сайты' : 'Все')
+        setPosition((isSite ? sites : projects).indexOf(project))
+        if (hash.startsWith('#case-')) setOpened(project)
+      }
+      const section = project ? 'projects' : hash.includes('contact') ? 'contact'
         : /process/.test(hash) ? 'process'
         : /faq|questions/.test(hash) ? 'faq'
         : /about/.test(hash) ? 'about'
@@ -165,8 +173,7 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
     })
     setActive(id)
   }
-  const shown = projects.filter(project =>
-    filter === 'Все' || (filter === 'Сайты' ? landingIds.has(project.id) : !landingIds.has(project.id)))
+  const shown = filter === 'Все' ? projects : filter === 'Сайты' ? sites : apps
   const selected = shown[position] || shown[0]
   const step = (direction: number) => setPosition(index => (index + direction + shown.length) % shown.length)
   const openStudio = () => { setStudioLoaded(false); setOpened('studio') }
@@ -212,7 +219,7 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
           </a>
         </div>
         <div className="m-studio-preview">
-          <img src={assets + 'apple-media/studio-palette-mobile.jpg'} alt="Проекты на ноутбуках и телефонах в 3D-студии"
+          <img src={assets + 'apple-media/studio-palette-mobile.jpg?v=studio-palette-50'} alt="Проекты на ноутбуках и телефонах в 3D-студии"
             loading={staticOnly ? 'lazy' : undefined} fetchPriority={staticOnly ? undefined : 'high'} width="835" height="1884" />
           {!staticOnly && <button onClick={openStudio} className="m-studio-button" aria-haspopup="dialog">
             <span className="m-studio-symbol" aria-hidden="true"><span className="m-studio-cube"><i /><i /><i /></span></span>
@@ -385,7 +392,7 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
       </div>
       {opened === 'studio' ? <div className="m-studio-frame">
         {!studioLoaded && <p className="m-frame-loading" role="status">Открываем студию…</p>}
-        <iframe title="Интерактивная 3D-студия" src={assets + 'index.html?phoneDialog=1&panels=2&v=studio-profile-1&ui=light-glass-3#studio'}
+        <iframe title="Интерактивная 3D-студия" src={assets + 'index.html?phoneDialog=1&panels=2&v=studio-profile-1&ui=light-glass-4#studio'}
           onLoad={() => setStudioLoaded(true)}/>
       </div> : opened && <article className="m-project-detail">
         <div className="detail-meta">{opened.category} · {opened.stack.join(' / ')}</div>
@@ -394,7 +401,7 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
         <img src={opened.image} alt={'Главный экран ' + opened.title} />
         <ul>{opened.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
         <a className="m-project-demo" href={opened.url} target="_blank" rel="noopener noreferrer">
-          Открыть демо <span className="m-project-action-icon" aria-hidden="true"><ArrowUpRight size={17}/></span>
+          {opened.actionLabel ?? 'Открыть демо'} <span className="m-project-action-icon" aria-hidden="true"><ArrowUpRight size={17}/></span>
         </a>
         {opened.demoNote && <p className="m-price-note">{opened.demoNote}</p>}
         {opened.coldStart && <p className="m-price-note">Первый запуск демо может занять до минуты.</p>}
@@ -405,7 +412,7 @@ export function MobilePortfolio({ staticOnly = false, desktop = false, originalH
           </div>)}
         </details>}
         {(opened.gallery || []).filter(src => src !== opened.image).map((src, index) => (
-          <img key={src} src={src} alt={opened.title + ': экран ' + (index + 2)} loading="lazy"/>
+          <img key={src} src={src} alt={opened.galleryAlt?.[index + 1] ?? opened.title + ': экран ' + (index + 2)} loading="lazy"/>
         ))}
         <a className="m-detail-contact" href={contact.telegramUrl} target="_blank" rel="noopener noreferrer">
           Обсудить похожий проект <span className="m-project-action-icon" aria-hidden="true"><ArrowUpRight size={17}/></span>

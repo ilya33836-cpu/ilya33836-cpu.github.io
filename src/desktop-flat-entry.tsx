@@ -3,15 +3,15 @@ import { flushSync } from 'react-dom'
 import { MobilePortfolio } from './components/MobilePortfolio'
 import './components/mobile-portfolio.css'
 import './components/desktop-flat.css'
-import { projects } from './data/projects'
+import { projects, projectFromHash } from './data/projects'
 
-const deskImage = 'apple-media/studio-desk-hd.webp'
+const deskImage = 'apple-media/studio-desk-hd.webp?v=studio-palette-50'
 
 export async function prepareFlatView() {
   const hash = location.hash
   const showProjects = !hash.includes('contact') && !/offer|wall-video|wall-films|passage|services/.test(hash)
     && /chapter-(?!overview|contact)|mobile-projects|#projects/.test(hash)
-  const urls = showProjects ? [projects[0].image]
+  const urls = showProjects ? [(projectFromHash(hash) ?? projects[0]).image]
     : [deskImage]
   await Promise.all(urls.map(async url => {
     const image = new Image()

@@ -42,7 +42,7 @@ async function showPortfolio() {
   frame.title = 'Илья — интерактивное портфолио: проекты, услуги и контакты'
   const mode = new URLSearchParams(location.search).get('view') === 'flat' ? '&view=flat' : ''
   const chapter = aliases[location.hash] ?? (location.hash || '#studio')
-  frame.src = `${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=studio-profile-1&ui=studio-screen-gpu-5${mode}${chapter}`
+  frame.src = `${import.meta.env.BASE_URL}studio-exact/index.html?panels=2&v=studio-profile-1&ui=studio-screen-gpu-6${mode}${chapter}`
   root.replaceChildren(frame)
 }
 

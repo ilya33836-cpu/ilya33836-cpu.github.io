@@ -76,7 +76,7 @@ function ProjectCard({
             rel="noreferrer noopener"
             className="btn btn-primary w-full !rounded-2xl !px-5 !py-3.5 !text-sm sm:w-auto"
           >
-            Открыть демо
+            {project.actionLabel ?? 'Открыть демо'}
             <ExternalLink size={15} />
           </a>
           <button

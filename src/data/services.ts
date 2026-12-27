@@ -51,6 +51,11 @@ export const pricingServices: PricingService[] = [
     ],
     cases: [
       {
+        title: 'Экспресс Регион',
+        label: 'Открыть сайт',
+        url: 'https://expressregion.ru/',
+      },
+      {
         title: 'Dentaline',
         label: 'Смотреть лендинг',
         url: 'https://ilya33836-cpu.github.io/dentaline-site/',

@@ -7,10 +7,12 @@
 
 export type Project = {
   id: string
+  studioChapter: string
   title: string
   category: string
   description: string
   url: string
+  actionLabel?: string
   image: string
   /** Запасное превью, если основной файл не найден. */
   fallbackImage?: string
@@ -36,6 +38,7 @@ const toAsset = (path: string) => `${BASE}${path.replace(/^\//, '')}`
 export const projects: Project[] = [
   {
     id: 'autohub',
+    studioChapter: 'builder',
     title: 'AUTOHUB',
     category: 'WEB APP / CRM',
     description:
@@ -80,7 +83,40 @@ export const projects: Project[] = [
     ],
   },
   {
+    id: 'express-region',
+    studioChapter: 'express',
+    title: 'Экспресс Регион',
+    category: 'LANDING PAGE',
+    description:
+      'Сайт экспортёра семян и бобовых. Покупатели могут изучить ассортимент на русском и английском языках, скачать презентацию и обсудить поставку.',
+    url: 'https://expressregion.ru/',
+    actionLabel: 'Открыть сайт',
+    image: '/projects/express-region-1.webp',
+    fallbackImage: '/studio-exact/apple-media/desk-express.webp',
+    gallery: [
+      '/projects/express-region-1.webp',
+      '/projects/express-region-2.webp',
+      '/projects/express-region-3.webp',
+      '/projects/express-region-4.webp',
+    ],
+    galleryAlt: [
+      'Главная страница «Экспресс Регион»',
+      'Каталог семян и бобовых',
+      'О компании и контакты для связи',
+      'Главная страница на английском языке',
+    ],
+    stack: ['HTML', 'CSS', 'JavaScript'],
+    features: [
+      'Каталог четырёх видов продукции',
+      'Русская и английская версии',
+      'Презентация компании в PDF',
+      'Связь через Telegram и WhatsApp',
+    ],
+    featured: false,
+  },
+  {
     id: 'ai-sales-agent',
+    studioChapter: 'knowledge',
     title: 'AI SALES AGENT',
     category: 'AI',
     description:
@@ -109,6 +145,7 @@ export const projects: Project[] = [
   },
   {
     id: 'ai-receptionist',
+    studioChapter: 'messenger',
     title: 'AI Receptionist',
     category: 'AI Agents',
     description:
@@ -133,6 +170,7 @@ export const projects: Project[] = [
   },
   {
     id: 'autotech-service',
+    studioChapter: 'community',
     title: 'АВТОТЕХ',
     category: 'LANDING PAGE',
     description:
@@ -158,6 +196,7 @@ export const projects: Project[] = [
   },
   {
     id: 'dentaline',
+    studioChapter: 'fitness',
     title: 'DENTALINE',
     category: 'LANDING PAGE',
     description:
@@ -178,6 +217,7 @@ export const projects: Project[] = [
   },
   {
     id: 'north-barber',
+    studioChapter: 'learning',
     title: 'NORTH BARBER',
     category: 'LANDING PAGE',
     description: 'Премиальный сайт барбершопа с тёмным минималистичным дизайном.',
@@ -197,6 +237,7 @@ export const projects: Project[] = [
   },
   {
     id: 'forma-home',
+    studioChapter: 'medical',
     title: 'FORMA HOME',
     category: 'LANDING PAGE',
     description: 'Сайт студии дизайна интерьеров и архитектуры с портфолио проектов.',
@@ -228,3 +269,8 @@ projects.forEach((project) => {
 
 export const featuredProjects = projects.filter((project) => project.featured)
 export const landingProjects = projects.filter((project) => !project.featured)
+
+export function projectFromHash(hash: string) {
+  const chapter = hash.match(/^#(?:chapter|case)-(.+)$/)?.[1]
+  return projects.find(project => project.studioChapter === chapter)
+}
